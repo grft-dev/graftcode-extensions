@@ -37,6 +37,9 @@
  *    "currency":"PLN","description":"..","reference":"haircut","pricingMode":"offer",
  *    "expiresAt":"2026-11-23T13:00:00Z","metadata":{"k":"v"}}
  *   "pricingMode" is "offer" or "sdk". If it is omitted or empty, the plugin treats it as "offer".
+ *   In "sdk" mode the plugin decides whether it can charge that amount. A provider that can only charge a
+ *   predefined offer (Zevio: POST /payments/{qrId} has no amount field) maps "reference" to the offer and returns
+ *   price_mismatch unless amount/currency equal the offer price exactly, so dynamic prices do not work with it.
  * createSession response:
  *   {"ok":true,"scheme":"zevio-checkout","paymentUrl":"https://..","shortUrl":"https://..","sessionId":".."}
  *   {"ok":false,"error":{"code":"price_mismatch","message":".."}}
