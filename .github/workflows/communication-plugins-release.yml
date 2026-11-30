@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main" ]
     tags:
-      - "v*"
+      - "communication-v*"
     paths:
       - "communication-plugins/**"
       - ".github/workflows/communication-plugins-release.yml"
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag to create or update (for example v1.2.3)
+        description: Release tag to create or update (for example communication-v1.2.3)
         required: true
         type: string
       release_name:
@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         plugin: [rabbitmq, servicebus, kafka, sqs, pubsub]
-        platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-14]
+        platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-15]
 
     steps:
       - uses: actions/checkout@v5
@@ -67,10 +67,14 @@ jobs:
               echo "PLATFORM_ARCH=x86_64" >> "$GITHUB_ENV"
               echo "PACKAGE_SUFFIX=macos-x86_64" >> "$GITHUB_ENV"
               ;;
-            macos-14)
+            macos-15)
               echo "PLATFORM_NAME=macOS" >> "$GITHUB_ENV"
               echo "PLATFORM_ARCH=arm64" >> "$GITHUB_ENV"
               echo "PACKAGE_SUFFIX=macos-arm64" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "Unsupported platform: ${{ matrix.platform }}" >&2
+              exit 1
               ;;
           esac
 
@@ -264,12 +268,12 @@ jobs:
             echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
             echo "RELEASE_NAME=${{ github.ref_name }}" >> "$GITHUB_ENV"
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "RELEASE_TAG=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=PR ${{ github.event.pull_request.number }} build" >> "$GITHUB_ENV"
+            echo "RELEASE_TAG=communication-pr-${{ github.event.pull_request.number }}" >> "$GITHUB_ENV"
+            echo "RELEASE_NAME=Communication PR ${{ github.event.pull_request.number }} build" >> "$GITHUB_ENV"
           else
             SHORT_SHA="${GITHUB_SHA::7}"
-            echo "RELEASE_TAG=build-${SHORT_SHA}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=Build ${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "RELEASE_TAG=communication-build-${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "RELEASE_NAME=Communication build ${SHORT_SHA}" >> "$GITHUB_ENV"
           fi
 
       - name: Download release artifacts
