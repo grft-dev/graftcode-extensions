@@ -1,19 +1,31 @@
-name: Payment Plugins Build
+name: Payment Plugins Release
 
 on:
   push:
     branches: [ "main" ]
+    tags:
+      - "payment-v*"
     paths:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
-      - ".github/workflows/payment-plugins-build.yml"
+      - ".github/workflows/payment-plugins-release.yml"
   pull_request:
     branches: [ "main" ]
     paths:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
-      - ".github/workflows/payment-plugins-build.yml"
+      - ".github/workflows/payment-plugins-release.yml"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to create or update (for example payment-v1.2.3)
+        required: true
+        type: string
+      release_name:
+        description: Optional release title
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build:
@@ -162,3 +174,63 @@ jobs:
           path: release-payloads/${{ env.PLUGIN_NAME }}-${{ env.PACKAGE_SUFFIX }}.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  approve_release:
+    name: Await manual approval
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+    steps:
+      - run: echo "Waiting for manual approval before publishing the release."
+
+  release:
+    name: Publish payment plugin release
+    needs: approve_release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Resolve release metadata
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "RELEASE_TAG=${{ github.event.inputs.release_tag }}" >> "$GITHUB_ENV"
+            if [ -n "${{ github.event.inputs.release_name }}" ]; then
+              echo "RELEASE_NAME=${{ github.event.inputs.release_name }}" >> "$GITHUB_ENV"
+            else
+              echo "RELEASE_NAME=${{ github.event.inputs.release_tag }}" >> "$GITHUB_ENV"
+            fi
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
+            echo "RELEASE_NAME=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          else
+            SHORT_SHA="${GITHUB_SHA::7}"
+            echo "RELEASE_TAG=payment-build-${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "RELEASE_NAME=Payment build ${SHORT_SHA}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Prepare release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-files
+          find artifacts -type f -name '*.tar.gz' -exec cp {} release-files/ \;
+          ls -la release-files/
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_NAME }}
+          files: release-files/*
+          draft: false
+          prerelease: false
+          generate_release_notes: true
