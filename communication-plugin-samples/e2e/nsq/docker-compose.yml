@@ -1,0 +1,10 @@
+name: graftcode-e2e-nsq
+
+services:
+  nsqd:
+    image: nsqio/nsq
+    container_name: graftcode-e2e-nsqd
+    command: ["/nsqd"]
+    ports:
+      - "4150:4150"
+      - "4151:4151"

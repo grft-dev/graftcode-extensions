@@ -1,0 +1,8 @@
+name: graftcode-e2e-beanstalk
+
+services:
+  beanstalkd:
+    image: schickling/beanstalkd
+    container_name: graftcode-e2e-beanstalkd
+    ports:
+      - "11300:11300"

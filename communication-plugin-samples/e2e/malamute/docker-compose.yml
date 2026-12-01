@@ -1,0 +1,11 @@
+name: graftcode-e2e-malamute
+
+services:
+  malamute:
+    image: graftcode-malamute
+    build:
+      context: ../../malamute
+      dockerfile: Dockerfile
+    container_name: graftcode-e2e-malamute
+    ports:
+      - "9999:9999"

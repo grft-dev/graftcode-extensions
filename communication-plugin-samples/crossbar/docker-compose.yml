@@ -1,0 +1,39 @@
+name: graftcode-crossbar
+
+services:
+  crossbar:
+    # Docker Hub has no crossbario/crossbar:24.10.1. cpy-slim-amd64-23.1.2 is the newest stable tag.
+    image: crossbario/crossbar:cpy-slim-amd64-23.1.2
+    container_name: graftcode-crossbar
+    user: "0:0"
+    command: ["start", "--cbdir", "/node/.crossbar"]
+    volumes:
+      - ./.crossbar:/node/.crossbar
+    ports:
+      - "18080:8080"
+
+  server:
+    container_name: graftcode-crossbar-server
+    image: graftcode-crossbar-server
+    build:
+      context: ..
+      dockerfile: crossbar/server/Dockerfile
+      args:
+        PLUGIN_NAME: crossbar
+    depends_on:
+      - crossbar
+    ports:
+      - "10313:10301"
+      - "10413:10401"
+
+  server-2:
+    container_name: graftcode-crossbar-server-2
+    image: graftcode-crossbar-server
+    depends_on:
+      - crossbar
+
+  server-3:
+    container_name: graftcode-crossbar-server-3
+    image: graftcode-crossbar-server
+    depends_on:
+      - crossbar

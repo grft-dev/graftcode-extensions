@@ -1,0 +1,19 @@
+name: graftcode-e2e-rabbitmq
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: graftcode-e2e-rabbitmq
+    ports:
+      - "5672:5672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - "./definitions.json:/etc/rabbitmq/definitions.json:ro"
+      - "./rabbitmq.conf:/etc/rabbitmq/conf.d/10-e2e.conf:ro"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

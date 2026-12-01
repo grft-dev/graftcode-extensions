@@ -1,0 +1,7 @@
+name: graftcode-e2e-redpanda
+
+# Same broker as communication-plugin-samples/kafka/docker-compose.redpanda.yml.
+# Run-PluginPairs.ps1 -Plugin redpanda looks up e2e/<plugin>/docker-compose.yml.
+
+include:
+  - path: ../../kafka/docker-compose.redpanda.yml

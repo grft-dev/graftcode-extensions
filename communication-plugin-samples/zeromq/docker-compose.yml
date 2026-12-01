@@ -1,0 +1,15 @@
+name: graftcode-zeromq
+
+services:
+  server:
+    container_name: graftcode-zeromq-server
+    image: graftcode-zeromq-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: zeromq
+    ports:
+      - "10320:10301"
+      - "10420:10401"
+      - "5555:5555"

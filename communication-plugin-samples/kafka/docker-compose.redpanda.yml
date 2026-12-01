@@ -1,0 +1,63 @@
+name: graftcode-redpanda
+
+# Kafka API for containers on this network: redpanda:9092.
+# Kafka API from the host (e2e and local gg): localhost:19092.
+# Host ports 9092 and 8080 stay with the Apache Kafka sample.
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:v26.3.1
+    container_name: graftcode-redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --schema-registry-addr
+      - internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --default-log-level=info
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  redpanda-init:
+    image: redpandadata/redpanda:v26.3.1
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: "no"
+    command:
+      - topic
+      - create
+      - graft.requests
+      - graft.replies
+      - graft.requests.netcore
+      - graft.replies.netcore
+      - graft.requests.python
+      - graft.replies.python
+      - --partitions
+      - "1"
+      - --replicas
+      - "1"
+      - --if-not-exists
+      - -X
+      - brokers=redpanda:9092

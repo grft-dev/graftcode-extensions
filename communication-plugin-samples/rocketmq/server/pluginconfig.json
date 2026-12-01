@@ -1,0 +1,7 @@
+{
+  "name": "RocketmqPlugin",
+  "endpoint": "proxy:8081",
+  "requestTopic": "graft-requests",
+  "replyTopic": "graft-replies",
+  "rpcTimeoutMs": 30000
+}

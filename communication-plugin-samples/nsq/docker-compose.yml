@@ -1,0 +1,36 @@
+name: graftcode-nsq
+
+services:
+  nsqd:
+    image: nsqio/nsq
+    container_name: graftcode-nsqd
+    command: ["/nsqd"]
+    ports:
+      - "4150:4150"
+      - "4151:4151"
+
+  server:
+    container_name: graftcode-nsq-server
+    image: graftcode-nsq-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: nsq
+    depends_on:
+      - nsqd
+    ports:
+      - "10312:10301"
+      - "10412:10401"
+
+  server-2:
+    container_name: graftcode-nsq-server-2
+    image: graftcode-nsq-server
+    depends_on:
+      - nsqd
+
+  server-3:
+    container_name: graftcode-nsq-server-3
+    image: graftcode-nsq-server
+    depends_on:
+      - nsqd

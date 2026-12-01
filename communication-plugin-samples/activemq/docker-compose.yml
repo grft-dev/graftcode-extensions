@@ -1,0 +1,46 @@
+name: graftcode-activemq
+
+services:
+  activemq:
+    image: apache/activemq-artemis:2.37.0
+    container_name: graftcode-activemq
+    ports:
+      - "61613:61613"
+    environment:
+      ARTEMIS_USER: admin
+      ARTEMIS_PASSWORD: admin
+    healthcheck:
+      test: ["CMD-SHELL", "/var/lib/artemis-instance/bin/artemis check node --user admin --password admin --silent"]
+      interval: 5s
+      timeout: 15s
+      retries: 30
+      start_period: 40s
+
+  server:
+    container_name: graftcode-activemq-server
+    image: graftcode-activemq-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: activemq
+    depends_on:
+      activemq:
+        condition: service_healthy
+    ports:
+      - "10309:10301"
+      - "10409:10401"
+
+  server-2:
+    container_name: graftcode-activemq-server-2
+    image: graftcode-activemq-server
+    depends_on:
+      activemq:
+        condition: service_healthy
+
+  server-3:
+    container_name: graftcode-activemq-server-3
+    image: graftcode-activemq-server
+    depends_on:
+      activemq:
+        condition: service_healthy

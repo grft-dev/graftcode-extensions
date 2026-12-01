@@ -1,0 +1,34 @@
+name: graftcode-nats
+
+services:
+  nats:
+    image: nats:2
+    container_name: graftcode-nats
+    ports:
+      - "4222:4222"
+
+  server:
+    container_name: graftcode-nats-server
+    image: graftcode-nats-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: nats
+    depends_on:
+      - nats
+    ports:
+      - "10306:10301"
+      - "10406:10401"
+
+  server-2:
+    container_name: graftcode-nats-server-2
+    image: graftcode-nats-server
+    depends_on:
+      - nats
+
+  server-3:
+    container_name: graftcode-nats-server-3
+    image: graftcode-nats-server
+    depends_on:
+      - nats

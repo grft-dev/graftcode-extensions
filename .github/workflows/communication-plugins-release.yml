@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [rabbitmq, servicebus, kafka, sqs, pubsub]
+        plugin: [rabbitmq, servicebus, kafka, sqs, pubsub, beanstalk, activemq, bull, crossbar, malamute, nats, nsq, pulsar, mosquitto, zeromq, rocketmq]
         platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-14]
 
     steps:
@@ -123,6 +123,153 @@ jobs:
               else
                 # Static OpenSSL/zlib built with /MT. The Program Files OpenSSL is /MD.
                 echo "CONFIGURE_ARGS=-DCMAKE_TOOLCHAIN_FILE=${VCPKG_INSTALLATION_ROOT}/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            beanstalk)
+              echo "DIRECTORY=communication-plugins/beanstalk" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/beanstalk/build/BeanstalkPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            activemq)
+              echo "DIRECTORY=communication-plugins/activemq" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/activemq/build/ActivemqPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            bull)
+              echo "DIRECTORY=communication-plugins/bull" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/bull/build/BullPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            crossbar)
+              echo "DIRECTORY=communication-plugins/crossbar" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/crossbar/build/CrossbarPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            malamute)
+              echo "DIRECTORY=communication-plugins/malamute" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/malamute/build/MalamutePlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            nats)
+              echo "DIRECTORY=communication-plugins/nats" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/nats/build/NatsPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            nsq)
+              echo "DIRECTORY=communication-plugins/nsq" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/nsq/build/NsqPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            mosquitto)
+              echo "DIRECTORY=communication-plugins/mosquitto" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/mosquitto/build/MosquittoPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            pulsar)
+              echo "DIRECTORY=communication-plugins/pulsar" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/pulsar/build/PulsarPlugin" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf pkg-config libssl-dev libcurl4-openssl-dev libprotobuf-dev protobuf-compiler libboost-regex-dev libboost-serialization-dev libboost-date-time-dev" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=cmake openssl protobuf boost curl" >> "$GITHUB_ENV"
+              else
+                triplet="x64-windows-static"
+                if [ "${{ matrix.platform }}" = "windows-11-arm" ]; then
+                  triplet="arm64-windows-static"
+                fi
+                echo "CONFIGURE_ARGS=-DCMAKE_TOOLCHAIN_FILE=${VCPKG_INSTALLATION_ROOT}/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=${triplet}" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            zeromq)
+              echo "DIRECTORY=communication-plugins/zeromq" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/zeromq/build/ZeromqPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            rocketmq)
+              echo "DIRECTORY=communication-plugins/rocketmq" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/rocketmq/build/RocketmqPlugin" >> "$GITHUB_ENV"
+              toolchain="-DCMAKE_TOOLCHAIN_FILE=${VCPKG_INSTALLATION_ROOT}/scripts/buildsystems/vcpkg.cmake -DVCPKG_INSTALL_OPTIONS=--clean-after-build"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "CONFIGURE_ARGS=${toolchain}" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf pkg-config" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "CONFIGURE_ARGS=${toolchain}" >> "$GITHUB_ENV"
+                echo "INSTALL_PACKAGES=cmake pkg-config" >> "$GITHUB_ENV"
+              else
+                triplet="x64-windows-static-release"
+                if [ "${{ matrix.platform }}" = "windows-11-arm" ]; then
+                  triplet="arm64-windows-static-release"
+                fi
+                overlay="${GITHUB_WORKSPACE}/communication-plugins/rocketmq/cmake"
+                overlay="${overlay//\\//}"
+                echo "CONFIGURE_ARGS=${toolchain} -DVCPKG_OVERLAY_TRIPLETS=${overlay} -DVCPKG_TARGET_TRIPLET=${triplet} -DVCPKG_HOST_TRIPLET=${triplet}" >> "$GITHUB_ENV"
                 echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
               fi
               ;;

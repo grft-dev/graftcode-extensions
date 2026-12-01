@@ -1,0 +1,8 @@
+{
+  "name": "MosquittoPlugin",
+  "host": "mosquitto",
+  "port": 1883,
+  "requestTopic": "graft/requests",
+  "replyTopic": "graft/replies",
+  "rpcTimeoutMs": 30000
+}

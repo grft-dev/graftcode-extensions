@@ -1,0 +1,9 @@
+{
+  "name": "CrossbarPlugin",
+  "host": "crossbar",
+  "port": 8080,
+  "realm": "realm1",
+  "procedure": "graft.invoke",
+  "path": "/ws",
+  "rpcTimeoutMs": 30000
+}

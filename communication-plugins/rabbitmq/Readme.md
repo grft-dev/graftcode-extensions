@@ -77,6 +77,8 @@ Open `http://localhost:81/GV` to install the generated package, or call the Gate
 
 A .NET client can call the gateway through the Hypertube SDK. The client config has no `runtime` or `host` keys; the plugin carries the transport. Port `5673` and user `graftcode` match [communication-plugin-samples/rabbitmq](../../communication-plugin-samples/rabbitmq). The standalone broker above uses `5672` and `guest`.
 
+`Run-PluginPairs.ps1 -Plugin rabbitmq` uses [communication-plugin-samples/e2e/rabbitmq](../../communication-plugin-samples/e2e/rabbitmq): image `rabbitmq:4-management`, host port `5672`, user `guest` / `guest`. That matches the standalone broker, not the sample (`5673`, `graftcode`). The harness declares queues `graft.requests.netcore` and `graft.requests.python` so the two `gg` processes do not share a request queue. The client still creates its own reply queue. `guest` is allowed off loopback in that compose file, because a published Docker port is not a loopback connection.
+
 ```json
 {
   "configurations": {

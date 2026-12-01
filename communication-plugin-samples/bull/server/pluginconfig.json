@@ -1,0 +1,7 @@
+{
+  "name": "BullPlugin",
+  "host": "redis",
+  "port": 6379,
+  "requestQueue": "graft.requests",
+  "rpcTimeoutMs": 30000
+}

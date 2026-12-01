@@ -1,0 +1,8 @@
+name: graftcode-e2e-nats
+
+services:
+  nats:
+    image: nats:2
+    container_name: graftcode-e2e-nats
+    ports:
+      - "4222:4222"

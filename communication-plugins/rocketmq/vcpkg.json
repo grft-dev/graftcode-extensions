@@ -1,0 +1,12 @@
+{
+  "name": "graftcode-rocketmq-plugin",
+  "version": "1.0.0",
+  "description": "Static gRPC, protobuf, abseil, and OpenSSL for RocketmqPlugin. Windows uses the x64-windows-static triplet (/MT).",
+  "builtin-baseline": "9fa95bf687fa6ae7f2da0673a8067e5fc1515c27",
+  "dependencies": [
+    {
+      "name": "grpc",
+      "features": ["codegen"]
+    }
+  ]
+}
