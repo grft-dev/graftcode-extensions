@@ -121,7 +121,7 @@ function Resolve-PythonRuntimePath {
     if ($env:ProgramFiles) {
         $dirs += (Join-Path $env:ProgramFiles 'Python*')
     }
-    $dll = Get-ChildItem -Path $dirs -Filter 'python3*.dll' -File -ErrorAction SilentlyContinue |
+    $dll = Get-ChildItem -Path $dirs -Filter 'python3*.dll' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^python3\d+\.dll$' } |
         Sort-Object Name -Descending |
         Select-Object -First 1
@@ -129,6 +129,58 @@ function Resolve-PythonRuntimePath {
         throw 'Python runtime library python3XX.dll was not found. Install Python 3 or set HYPERTUBE_PYTHON_RUNTIME_PATH.'
     }
     return $dll.FullName
+}
+
+function Wait-TcpPort {
+    param([string] $HostName, [int] $Port, [string] $Label)
+    $deadline = (Get-Date).AddSeconds(120)
+    while ((Get-Date) -lt $deadline) {
+        $client = $null
+        try {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $client.Connect($HostName, $Port)
+            return
+        }
+        catch {
+            Start-Sleep -Milliseconds 250
+        }
+        finally {
+            if ($client) { $client.Dispose() }
+        }
+    }
+    throw "$Label did not accept TCP on ${HostName}:${Port}"
+}
+
+function Wait-BeanstalkWatcher {
+    param([string] $HostName, [int] $Port, [string] $Tube)
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        $client = $null
+        try {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $client.ReceiveTimeout = 2000
+            $client.SendTimeout = 2000
+            $client.Connect($HostName, $Port)
+            $stream = $client.GetStream()
+            $payload = [Text.Encoding]::ASCII.GetBytes("stats-tube $Tube`r`n")
+            $stream.Write($payload, 0, $payload.Length)
+            $buffer = New-Object byte[] 4096
+            $count = $stream.Read($buffer, 0, $buffer.Length)
+            if ($count -gt 0) {
+                $text = [Text.Encoding]::ASCII.GetString($buffer, 0, $count)
+                if ($text -match 'current-watching:\s+(\d+)' -and [int]$Matches[1] -ge 1) {
+                    return
+                }
+            }
+        }
+        catch {
+        }
+        finally {
+            if ($client) { $client.Dispose() }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    throw "Beanstalk tube $Tube has no watcher on ${HostName}:${Port}"
 }
 
 function ConvertTo-PluginJson {
@@ -241,7 +293,15 @@ try {
     $env:PATH = "$clientDir;$env:PATH"
     $callerLibraryReady = $true
 
-    Start-Sleep -Seconds 2
+    foreach ($callee in $callees) {
+        Wait-TcpPort -HostName '127.0.0.1' -Port $callee.Port -Label "Gateway $($callee.Name)"
+        $overlay = $spec.callees.($callee.Name)
+        if ($overlay -and ($overlay.PSObject.Properties.Name -contains 'tube')) {
+            $brokerHost = if ($spec.plugin.host) { [string] $spec.plugin.host } else { '127.0.0.1' }
+            $brokerPort = if ($spec.plugin.port) { [int] $spec.plugin.port } else { 11300 }
+            Wait-BeanstalkWatcher -HostName $brokerHost -Port $brokerPort -Tube ([string] $overlay.tube)
+        }
+    }
 
     $runs = @(
         @{ Caller = 'dotnet'; Callee = 'netcore' },

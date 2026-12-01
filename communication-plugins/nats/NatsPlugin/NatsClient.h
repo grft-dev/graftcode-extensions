@@ -55,6 +55,8 @@ namespace Graftcode::Plugins::Nats
 		std::string sid{};
 		std::string replyTo{};
 		std::vector<byte> payload{};
+		// HMSG status "NATS/1.0 503" — the broker has no subscriber for the request.
+		bool noResponders{ false };
 	};
 
 	// One NATS operation. consumed is 0 until the header and, for MSG/HMSG, the body are buffered.
@@ -84,6 +86,8 @@ namespace Graftcode::Plugins::Nats
 		void Subscribe(const std::string& subject, const std::string& queueGroup);
 		void Publish(const std::string& subject, const std::string& replyTo, const byte* data, std::size_t size);
 		void SendPong();
+		// PING and wait for PONG so the broker has applied the preceding SUB before the next PUB.
+		void Flush(int timeoutMs);
 		// nullopt on timeout. The socket stays open.
 		std::optional<NatsFrame> Read(int timeoutMs);
 		void Close();

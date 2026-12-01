@@ -141,7 +141,7 @@ void NatsServer::start() {
 				if (frame->kind == NatsFrameKind::Ping) {
 					state->connection.SendPong();
 				}
-				else if (frame->kind == NatsFrameKind::Msg) {
+				else if (frame->kind == NatsFrameKind::Msg && !frame->noResponders) {
 					HandleMessage(state->connection, *frame, state->processMessage);
 				}
 				else if (frame->kind == NatsFrameKind::Err) {

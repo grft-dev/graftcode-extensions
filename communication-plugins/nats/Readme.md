@@ -9,7 +9,7 @@ The release archive contains only the plugin shared library (`NatsPlugin.dll`, `
 After the server's `INFO`, the plugin sends:
 
 ```text
-CONNECT {"verbose":false,"pedantic":false,"protocol":1}
+CONNECT {"verbose":false,"pedantic":false,"tls_required":false,"lang":"cpp","version":"1.0.0","protocol":1,"echo":false,"headers":true,"no_responders":true}
 ```
 
 The local broker is plaintext (`nats://`). TLS URLs are rejected.

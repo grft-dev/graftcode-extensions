@@ -353,6 +353,10 @@ namespace {
 				return;
 			}
 			if (packet.type == MqttPacketType::Publish) {
+				if (CountSubscribers(packet.topic) == 0) {
+					Send(client, EncodePubAck(packet.packetId, 0x10));
+					return;
+				}
 				Send(client, EncodePubAck(packet.packetId, 0));
 				Fanout(packet);
 				return;
@@ -674,6 +678,37 @@ TEST(MosquittoTransport, InProcessEchoAndSharedReplyTopic) {
 		const std::vector<byte> body{ static_cast<byte>('A' + i), 0x00, static_cast<byte>(i) };
 		EXPECT_EQ(results[i], body);
 	}
+}
+
+TEST(MosquittoTransport, CallRetriesUntilSubscriberAppears) {
+	TestBroker broker;
+	broker.Start();
+	const std::string request = "graft/requests/late";
+	const std::string reply = "graft/replies/late";
+	const std::string config = ConfigJson(broker.Port(), request, reply, 5000);
+
+	const std::vector<byte> payload{ 'l', 'a', 't', 'e' };
+	std::vector<byte> actual;
+	std::exception_ptr failure;
+	std::thread call([&] {
+		try {
+			TransportMosquitto transport("127.0.0.1", broker.Port(), config);
+			actual = transport.SendCommand(
+				const_cast<byte*>(payload.data()),
+				static_cast<int32_t>(payload.size()));
+		}
+		catch (...) {
+			failure = std::current_exception();
+		}
+	});
+
+	std::this_thread::sleep_for(std::chrono::milliseconds(300));
+	RunningServer server(config);
+	call.join();
+	if (failure) {
+		std::rethrow_exception(failure);
+	}
+	EXPECT_EQ(actual, payload);
 }
 
 TEST(MosquittoTransport, LiveEchoSendsOneCommand) {

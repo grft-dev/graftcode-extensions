@@ -73,7 +73,11 @@ namespace
 
 TEST(NatsProtocol, ConnectSubAndPubMatchTheTextProtocol)
 {
-	EXPECT_EQ(EncodeConnect(), "CONNECT {\"verbose\":false,\"pedantic\":false,\"protocol\":1}\r\n");
+	EXPECT_EQ(
+		EncodeConnect(),
+		"CONNECT {\"verbose\":false,\"pedantic\":false,\"tls_required\":false,"
+		"\"lang\":\"cpp\",\"version\":\"1.0.0\",\"protocol\":1,\"echo\":false,"
+		"\"headers\":true,\"no_responders\":true}\r\n");
 	EXPECT_EQ(EncodeSub("_INBOX.abc.*", "", 1), "SUB _INBOX.abc.* 1\r\n");
 	EXPECT_EQ(EncodeSub("graft.requests", "graft", 1), "SUB graft.requests graft 1\r\n");
 
@@ -151,6 +155,21 @@ TEST(NatsProtocol, HeaderMessageSkipsHeaderBytes)
 	EXPECT_EQ(decoded.subject, "subj");
 	EXPECT_EQ(decoded.payload, Bytes(payload));
 	EXPECT_EQ(decoded.consumed, bytes.size());
+	EXPECT_FALSE(decoded.noResponders);
+}
+
+TEST(NatsProtocol, NoRespondersStatusIsNotAPayload)
+{
+	const std::string headers = "NATS/1.0 503 No Responders\r\n\r\n";
+	const std::string line = "HMSG _INBOX.abc.1 1 " + std::to_string(headers.size()) + " "
+		+ std::to_string(headers.size()) + "\r\n";
+	const std::string frame = line + headers + "\r\n";
+	const std::vector<byte> bytes = Bytes(frame);
+	const auto decoded = DecodeNats(bytes.data(), bytes.size(), 1024);
+	ASSERT_EQ(decoded.kind, NatsFrameKind::Msg);
+	EXPECT_EQ(decoded.subject, "_INBOX.abc.1");
+	EXPECT_TRUE(decoded.noResponders);
+	EXPECT_TRUE(decoded.payload.empty());
 }
 
 TEST(NatsConfig, DefaultsUrlAliasAndFallbackHost)

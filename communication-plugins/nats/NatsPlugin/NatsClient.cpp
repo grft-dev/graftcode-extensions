@@ -54,7 +54,12 @@ namespace
 	constexpr std::size_t kDefaultMaxPayload = 1024 * 1024;
 	constexpr std::size_t kHardMaxPayload = 64 * 1024 * 1024;
 	constexpr std::size_t kMaxControlLine = 8192;
-	constexpr char kConnectCommand[] = "CONNECT {\"verbose\":false,\"pedantic\":false,\"protocol\":1}\r\n";
+	// headers + no_responders: a PUB with nobody listening comes back as HMSG 503
+	// instead of sitting on the inbox until rpcTimeoutMs.
+	constexpr char kConnectCommand[] =
+		"CONNECT {\"verbose\":false,\"pedantic\":false,\"tls_required\":false,"
+		"\"lang\":\"cpp\",\"version\":\"1.0.0\",\"protocol\":1,\"echo\":false,"
+		"\"headers\":true,\"no_responders\":true}\r\n";
 
 	std::string Trim(const std::string& value)
 	{
@@ -711,6 +716,12 @@ NatsFrame Graftcode::Plugins::Nats::DecodeNats(const byte* data, std::size_t siz
 	frame.consumed = bodyEnd + 2;
 	const std::size_t payloadStart = headerBytes + headerLen;
 	frame.payload.assign(data + payloadStart, data + bodyEnd);
+	if (headerLen >= 12) {
+		const std::string status(reinterpret_cast<const char*>(data + headerBytes), headerLen);
+		if (status.rfind("NATS/1.0 503", 0) == 0) {
+			frame.noResponders = true;
+		}
+	}
 	return frame;
 }
 
@@ -975,6 +986,32 @@ void NatsConnection::SendPong()
 	SendAll(pong, sizeof(pong) - 1);
 }
 
+void NatsConnection::Flush(int timeoutMs)
+{
+	const char ping[] = "PING\r\n";
+	SendAll(ping, sizeof(ping) - 1);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::max(timeoutMs, 0));
+	while (std::chrono::steady_clock::now() < deadline) {
+		const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+			deadline - std::chrono::steady_clock::now());
+		const int waitMs = static_cast<int>(std::max<std::chrono::milliseconds::rep>(remaining.count(), 1));
+		const std::optional<NatsFrame> frame = Read(waitMs);
+		if (!frame.has_value()) {
+			break;
+		}
+		if (frame->kind == NatsFrameKind::Pong) {
+			return;
+		}
+		if (frame->kind == NatsFrameKind::Ping) {
+			SendPong();
+		}
+		else if (frame->kind == NatsFrameKind::Err) {
+			throw std::runtime_error("NATS: " + frame->text);
+		}
+	}
+	throw std::runtime_error("NATS: timed out flushing subscription");
+}
+
 std::optional<NatsFrame> NatsConnection::Read(int timeoutMs)
 {
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::max(timeoutMs, 0));
@@ -1070,6 +1107,9 @@ void NatsRpcClient::EnsureStarted()
 	connection_.Open(config_.host, config_.port);
 	// One subscription receives every _INBOX.<instance>.<id> reply on this connection.
 	connection_.Subscribe(inbox_ + ".*", "");
+	// SUB and the following PUB share this socket, but a flush makes the broker
+	// apply the subscription before Call publishes the first request.
+	connection_.Flush(kHandshakeTimeoutMs);
 	readerAlive_.store(true, std::memory_order_release);
 	reader_ = std::thread([this] { ReadLoop(); });
 }
@@ -1086,7 +1126,12 @@ void NatsRpcClient::ReadLoop()
 				connection_.SendPong();
 			}
 			else if (frame->kind == NatsFrameKind::Msg) {
-				pending_.Complete(frame->subject, frame->payload);
+				if (frame->noResponders) {
+					pending_.Fail(frame->subject, "NATS: no responders");
+				}
+				else {
+					pending_.Complete(frame->subject, frame->payload);
+				}
 			}
 			else if (frame->kind == NatsFrameKind::Err) {
 				throw std::runtime_error("NATS: " + frame->text);
@@ -1108,15 +1153,36 @@ std::vector<byte> NatsRpcClient::Call(const byte* payload, std::size_t payloadSi
 	}
 	EnsureStarted();
 
-	const std::string replyTo = inbox_ + "." + MakeToken();
-	auto ticket = pending_.Register(replyTo);
-	connection_.Publish(config_.subject, replyTo, payload, payloadSize);
-
 	const std::uint32_t timeoutMs = config_.rpcTimeoutMs == 0 ? 30000u : config_.rpcTimeoutMs;
-	std::vector<byte> response;
-	if (!ticket.Wait(std::chrono::milliseconds(timeoutMs), response)) {
-		throw std::runtime_error(
-			"NATS RPC timed out after " + std::to_string(timeoutMs) + " ms waiting for " + replyTo);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+	std::string lastReplyTo;
+	while (std::chrono::steady_clock::now() < deadline) {
+		const std::string replyTo = inbox_ + "." + MakeToken();
+		lastReplyTo = replyTo;
+		auto ticket = pending_.Register(replyTo);
+		connection_.Publish(config_.subject, replyTo, payload, payloadSize);
+
+		const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+			deadline - std::chrono::steady_clock::now());
+		if (remaining.count() <= 0) {
+			break;
+		}
+		std::vector<byte> response;
+		try {
+			if (ticket.Wait(remaining, response)) {
+				return response;
+			}
+			break;
+		}
+		catch (const std::runtime_error& ex) {
+			// Nobody was listening. The PUB is already gone; try again until the deadline
+			// so a gateway that subscribes a moment later still answers this call.
+			if (std::string(ex.what()).find("no responders") == std::string::npos) {
+				throw;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
 	}
-	return response;
+	throw std::runtime_error(
+		"NATS RPC timed out after " + std::to_string(timeoutMs) + " ms waiting for " + lastReplyTo);
 }

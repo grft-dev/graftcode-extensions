@@ -1366,6 +1366,9 @@ void MosquittoConnection::WaitForAck(std::uint16_t packetId, std::chrono::millis
 		if (failed) {
 			Fail(error.empty() ? "Mosquitto: publish failed" : error);
 		}
+		if (reason == 0x10) {
+			Fail("Mosquitto: no matching subscribers");
+		}
 		if (reason >= 0x80) {
 			Fail("Mosquitto: broker rejected publish (" + HexByte(reason) + ")");
 		}
@@ -1549,21 +1552,35 @@ std::vector<byte> MosquittoRpcClient::Call(const byte* payload, std::size_t payl
 		return std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
 	};
 
-	const std::string correlation = MakeToken();
-	auto ticket = pending_.Register(correlation);
-	MqttMessage message;
-	message.topic = config_.requestTopic;
-	if (payloadSize > 0) {
-		message.payload.assign(payload, payload + payloadSize);
-	}
-	message.responseTopic = config_.replyTopic;
-	message.includeCorrelation = true;
-	message.correlationData.assign(correlation.begin(), correlation.end());
-	connection_.PublishAndWait(message, remaining());
+	while (std::chrono::steady_clock::now() < deadline) {
+		const std::string correlation = MakeToken();
+		auto ticket = pending_.Register(correlation);
+		MqttMessage message;
+		message.topic = config_.requestTopic;
+		if (payloadSize > 0) {
+			message.payload.assign(payload, payload + payloadSize);
+		}
+		message.responseTopic = config_.replyTopic;
+		message.includeCorrelation = true;
+		message.correlationData.assign(correlation.begin(), correlation.end());
+		try {
+			connection_.PublishAndWait(message, remaining());
+		}
+		catch (const std::runtime_error& ex) {
+			// The broker accepted the publish and dropped it. Try again until the
+			// deadline so a gateway that subscribes a moment later still answers.
+			if (std::string(ex.what()).find("no matching subscribers") == std::string::npos) {
+				throw;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			continue;
+		}
 
-	std::vector<byte> response;
-	if (!ticket.Wait(remaining(), response)) {
-		Fail("Mosquitto: timed out waiting for a reply");
+		std::vector<byte> response;
+		if (ticket.Wait(remaining(), response)) {
+			return response;
+		}
+		break;
 	}
-	return response;
+	Fail("Mosquitto: timed out waiting for a reply");
 }
