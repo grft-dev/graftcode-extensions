@@ -1,0 +1,41 @@
+# Competing consumers. Save as communication-plugin-samples/<id>/docker-compose.yml.
+# Replace <id>, <brokerImage>, <brokerPort>, <ggHost>, and <visionHost>.
+# host in pluginconfig.json is the service name "broker", not localhost.
+# Fan-out channels: mount a distinct pluginconfig.json on server, server-2, and
+# server-3 so each gateway has its own requestDestination. Do not share one
+# request destination when every subscriber receives a copy.
+
+name: graftcode-<id>
+
+services:
+  broker:
+    image: <brokerImage>
+    container_name: graftcode-<id>
+    ports:
+      - "<brokerPort>:<brokerPort>"
+
+  server:
+    container_name: graftcode-<id>-server
+    image: graftcode-<id>-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: <id>
+    depends_on:
+      - broker
+    ports:
+      - "<ggHost>:10301"
+      - "<visionHost>:10401"
+
+  server-2:
+    container_name: graftcode-<id>-server-2
+    image: graftcode-<id>-server
+    depends_on:
+      - broker
+
+  server-3:
+    container_name: graftcode-<id>-server-3
+    image: graftcode-<id>-server
+    depends_on:
+      - broker

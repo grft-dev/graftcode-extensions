@@ -1,0 +1,19 @@
+# Gateway binds the socket. Save as communication-plugin-samples/<id>/docker-compose.yml.
+# One gateway, no broker. Replace <id>, <bindPort>, <ggHost>, and <visionHost>.
+# pluginconfig.json host is 0.0.0.0 or the value the gateway binds, and port is <bindPort>.
+
+name: graftcode-<id>
+
+services:
+  server:
+    container_name: graftcode-<id>-server
+    image: graftcode-<id>-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: <id>
+    ports:
+      - "<ggHost>:10301"
+      - "<visionHost>:10401"
+      - "<bindPort>:<bindPort>"

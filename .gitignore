@@ -1,6 +1,9 @@
 .vs
 .idea
-.cursor
+# Local Cursor state stays ignored. Project skills are tracked.
+.cursor/*
+!.cursor/skills/
+!.cursor/skills/**
 
 out/
 build/

@@ -1,0 +1,8 @@
+{
+  "name": "<Stem>",
+  "host": "broker",
+  "port": <brokerPort>,
+  "requestDestination": "graft.requests",
+  "replyDestination": "graft.replies",
+  "rpcTimeoutMs": 30000
+}

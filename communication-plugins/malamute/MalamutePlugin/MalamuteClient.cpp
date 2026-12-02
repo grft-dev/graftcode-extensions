@@ -17,6 +17,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <limits>
 #include <optional>
 #include <random>
@@ -447,6 +448,7 @@ namespace Graftcode::Plugins::Malamute
 		if (stop_.load(std::memory_order_acquire)) {
 			return;
 		}
+		std::cout << "[INFO] Malamute service offered " << serviceName << std::endl;
 		IoLoop();
 	}
 

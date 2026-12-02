@@ -1,0 +1,21 @@
+{
+  "<id>": {
+    "pluginDir": "communication-plugins/<id>",
+    "pluginStem": "<Stem>",
+    "rpcTimeoutMs": 30000,
+    "plugin": {
+      "host": "127.0.0.1",
+      "port": 0
+    },
+    "callees": {
+      "netcore": {
+        "requestDestination": "graft.requests.netcore",
+        "replyDestination": "graft.replies.netcore"
+      },
+      "python": {
+        "requestDestination": "graft.requests.python",
+        "replyDestination": "graft.replies.python"
+      }
+    }
+  }
+}

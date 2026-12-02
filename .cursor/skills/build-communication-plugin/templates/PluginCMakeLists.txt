@@ -1,0 +1,33 @@
+# Replace <Stem> and <Name> before saving this as
+# communication-plugins/<id>/<Stem>/CMakeLists.txt.
+# In-process codec. Do not add vcpkg.json. Link ws2_32 only when this plugin
+# calls the socket API itself.
+
+set(target_name <Stem>)
+
+add_library(${target_name} SHARED
+	"Transport<Name>.cpp"
+	"<Name>Client.cpp"
+	"<Name>Server.cpp"
+)
+
+target_include_directories(${target_name} PUBLIC
+	"${CMAKE_SOURCE_DIR}/GraftcodePluginsInterfaces"
+	"${CMAKE_CURRENT_SOURCE_DIR}"
+)
+
+include(FetchContent)
+
+FetchContent_Declare(
+	json
+	GIT_REPOSITORY https://github.com/nlohmann/json.git
+	GIT_TAG v3.12.0
+	GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(json)
+
+target_link_libraries(${target_name} PUBLIC nlohmann_json::nlohmann_json)
+
+if(WIN32)
+	target_link_libraries(${target_name} PUBLIC ws2_32)
+endif()
