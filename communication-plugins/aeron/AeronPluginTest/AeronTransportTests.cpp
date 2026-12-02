@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include "AeronConfig.h"
 #include "AeronFrame.h"
 #include "AeronProbe.h"
 #include "AeronServer.h"
@@ -164,6 +165,34 @@ TEST(AeronTransport, SendCommandRejectsInvalidPayloadArguments)
 	ExpectInvalidPayload(transport, nullptr, 8);
 	ExpectInvalidPayload(transport, &sample, -5);
 	EXPECT_EQ(MediaDriverStartCalls().load(), starts);
+}
+
+TEST(AeronConfig, ReadsNestedPluginAndDefaultsTheName)
+{
+	Graftcode::Plugins::Aeron::AeronConfig config;
+	Graftcode::Plugins::Aeron::ApplyClientConfig(
+		R"({
+			"name": "graft.nuget.netapp",
+			"endpoint": "plugin|127.0.0.1:0",
+			"configurations": {
+				"graft.nuget.netapp": {
+					"plugin": {
+						"endpoint": "127.0.0.1:40123",
+						"replyEndpoint": "127.0.0.1:40124"
+					}
+				}
+			}
+		})",
+		"",
+		0,
+		config);
+	EXPECT_EQ(config.name, "AeronPlugin");
+	EXPECT_EQ(config.endpoint, "127.0.0.1:40123");
+	EXPECT_EQ(config.replyEndpoint, "127.0.0.1:40124");
+
+	AeronServer server;
+	EXPECT_NO_THROW(server.configure("{}", EchoProcess));
+	EXPECT_THROW(server.configure(R"({"name":"OtherPlugin"})", EchoProcess), std::runtime_error);
 }
 
 TEST(AeronServer, ConfigureDoesNotStartMediaDriver)

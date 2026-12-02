@@ -76,11 +76,31 @@ TEST(PulsarConfig, AppliesDefaultsAliasesAndWrappedPlugin) {
     EXPECT_EQ(nested.name, "PulsarPlugin");
     EXPECT_EQ(nested.serviceUrl, "pulsar://broker.internal:6650");
     EXPECT_EQ(nested.requestTopic, "persistent://public/default/graft-requests-netcore");
+
+    const char* runtimeWrapper = R"({
+        "name": "graft.nuget.netapp",
+        "host": "plugin|127.0.0.1:0",
+        "plugin": {
+            "name": "PulsarPlugin",
+            "serviceUrl": "pulsar://127.0.0.1:6650",
+            "host": "127.0.0.1",
+            "requestTopic": "persistent://public/default/graft-requests-netcore"
+        }
+    })";
+    const PulsarConfig runtime = ParsePulsarConfig(runtimeWrapper, true);
+    EXPECT_EQ(runtime.name, "PulsarPlugin");
+    EXPECT_EQ(runtime.serviceUrl, "pulsar://127.0.0.1:6650");
+    EXPECT_EQ(runtime.requestTopic, "persistent://public/default/graft-requests-netcore");
+
+    const PulsarConfig unnamed = ParsePulsarConfig(
+        R"({"serviceUrl":"pulsar://127.0.0.1:6650","requestTopic":"persistent://public/default/graft-requests-netcore"})",
+        true);
+    EXPECT_EQ(unnamed.name, "PulsarPlugin");
 }
 
 TEST(PulsarServer, ConfigureValidatesNameWithoutConnecting) {
     PulsarServer server;
-    EXPECT_THROW(server.configure("{}", AcceptProcess), std::runtime_error);
+    EXPECT_NO_THROW(server.configure("{}", AcceptProcess));
     EXPECT_THROW(server.configure(R"({"name":"OtherPlugin"})", AcceptProcess), std::runtime_error);
     EXPECT_THROW(server.configure(R"({"name":"PulsarPlugin"})", nullptr), std::runtime_error);
     EXPECT_NO_THROW(server.configure(R"({"name":"PulsarPlugin"})", AcceptProcess));

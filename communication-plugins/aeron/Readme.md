@@ -6,7 +6,7 @@ It is written in C++. CMake FetchContent pins [Aeron](https://github.com/real-lo
 
 Each plugin process starts its own media driver with `aeron_driver_start` and a private `aeron.dir` under the temporary directory. `configure` does not start the driver. `start` starts it for the gateway, and the client starts it on the first `SendCommand`. `stop` (and the client destructor) calls `aeron_driver_close`.
 
-The release archive is intended to contain only the plugin shared library (`AeronPlugin.dll`, `libAeronPlugin.so`, or `libAeronPlugin.dylib`) when that library links. On Windows the MSVC CRT is static (`/MT`). See [Znane luki](#znane-luki) for the result of linking the media driver.
+The release archive contains only the plugin shared library (`AeronPlugin.dll`, `libAeronPlugin.so`, or `libAeronPlugin.dylib`). On Windows the MSVC CRT is static (`/MT`), so the VC++ Redistributable is not required. The media driver is linked into the plugin.
 
 Request/response uses one UDP channel and a little-endian frame. The server subscribes to `aeron:udp?endpoint=<endpoint>` on `requestStream` (`1001` by default). The client publishes to that channel. The client subscribes to `aeron:udp?endpoint=<replyEndpoint>` on `replyStream` (`1002`). The server publishes the response to the reply endpoint taken from the frame.
 
@@ -22,8 +22,6 @@ A response uses the same correlation id and an empty endpoint (length 0). Severa
 
 ## Build
 
-The local Windows Release build with `/MT` did not link. `AeronPlugin.dll` was not produced, and this plugin is not a built artifact. See [Znane luki](#znane-luki).
-
 ```bash
 git clone https://github.com/grft-dev/graftcode-extensions.git
 cd graftcode-extensions/communication-plugins/aeron
@@ -34,12 +32,18 @@ cmake --build build --config Release
 
 Git is required. FetchContent clones Aeron tag `1.46.7`.
 
-Output, when the link succeeds:
+Output:
 
-- Windows: `communication-plugins/aeron/build/AeronPlugin/AeronPlugin.dll` — config `"name": "AeronPlugin"`.
+- Windows: `communication-plugins/aeron/build/AeronPlugin/Release/AeronPlugin.dll` — config `"name": "AeronPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
 - Linux/macOS: `communication-plugins/aeron/build/AeronPlugin/libAeronPlugin.so` or `.dylib` — config `"name": "libAeronPlugin"`.
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
+
+## Local listener
+
+No broker. Each process starts its own media driver. The sample subscribes to UDP `40123` and publishes the Gateway on `10315` and Graft Vision on `10415`. A second gateway needs its own endpoint.
+
+The compose sample is in [`communication-plugin-samples/aeron`](../../communication-plugin-samples/aeron).
 
 `ctest` skips the live echo unless `AERON_LIVE=1`. The smoke test checks that `configure` without `start` does not call `aeron_driver_start`.
 
@@ -96,13 +100,13 @@ var result = rtmCtx.GetType("netapp.Calculator").CreateInstance()
     .InvokeInstanceMethod("Add", 1, 2).Execute().GetValue();
 ```
 
-`AddConfig` accepts a JSON string, a path to a JSON file, or the name of an environment variable holding either. The key under `configurations` must match the name passed to `InitializeRC`. Load one plugin config per process. Each process has its own media driver and its own `aeron.dir`.
+`AddConfig` accepts a JSON string, a path to a JSON file, or the name of an environment variable holding either. The key under `configurations` must match the name passed to `InitializeRC`. Load one plugin config per process. Each process has its own media driver and its own `aeron.dir`. When the JSON wraps the plugin under `plugin` or `configurations.*.plugin`, the plugin reads the inner object. An empty `name` becomes `AeronPlugin`.
 
 ## Configuration reference
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | yes | Plugin library name without extension. `AeronPlugin` or `libAeronPlugin`. |
+| `name` | yes | `AeronPlugin` or `libAeronPlugin`. Omitted means `AeronPlugin`. Any other value is rejected. |
 | `endpoint` | no | UDP address the client sends to and the server binds. Default `localhost:40123`. |
 | `replyEndpoint` | client | UDP address the client binds for replies. Default `localhost:40124`. The server reads the reply address from the frame. |
 | `requestStream` | no | Aeron stream for requests. Default `1001`. |
@@ -111,12 +115,6 @@ var result = rtmCtx.GetType("netapp.Calculator").CreateInstance()
 
 ## Znane luki
 
-Linkowanie statycznego media drivera (`aeron_driver_static` z tagu `1.46.7`) na Windows z `/MT` **nie przeszło**. Nie powstał `AeronPlugin.dll`. Plugin nie jest oznaczony jako zbudowany. Nie dodano `aeron` do macierzy CI, nie dopisano wiersza w `graftcode-extensions/README.md` i nie utworzono e2e.
+Lokalny Windows Release z `/MT` zlinkował `aeron_driver_static` (Aeron `1.46.7`) w `AeronPlugin.dll`. Kompilator to MSVC 14.51 (`C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.51.36231`). Wcześniejsza notatka, że na tej maszynie nie ma `cmake` ani `cl.exe`, jest nieaktualna.
 
-Na tej maszynie nie ma toolchainu MSVC, więc linker w ogóle nie wystartował (brak diagnostyki LNK z samego Aeron):
-
-- `cmake` nie jest w `PATH`: `cmake: Termin „cmake” nie jest rozpoznany jako nazwa polecenia cmdlet, funkcji, pliku skryptu lub programu wykonywalnego.`
-- Visual Studio Enterprise 2026 (`C:\Program Files\Microsoft Visual Studio\18\Enterprise`) nie zawiera `cl.exe` ani `libcmt.lib`. Katalog `VC` ma tylko `Auxiliary` i `Redist`.
-- Cicha doinstalacja workloadu C++ została odrzucona, bo proces nie jest podniesiony. Cytat z logu instalatora (`dd_installer_20261126132718.log`): `Commands with --quiet or --passive should be run elevated from the beginning.` `Exit Code: 5007`
-
-Dopóki lokalny Release z `/MT` nie zlinkuje `aeron_driver_static` w `AeronPlugin.dll`, nie wolno dodawać joba CI ani uznawać pluginu za zbudowany.
+Żywe echo przez media driver zostaje za `AERON_LIVE=1` i nie wchodzi do CI.

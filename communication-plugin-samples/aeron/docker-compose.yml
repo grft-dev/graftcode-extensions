@@ -1,0 +1,18 @@
+# One gateway, no broker. The plugin binds UDP inside the process.
+
+name: graftcode-aeron
+
+services:
+  server:
+    container_name: graftcode-aeron-server
+    image: graftcode-aeron-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: aeron
+    ports:
+      - "10315:10301"
+      - "10415:10401"
+      - "40123:40123/udp"
+      - "40124:40124/udp"

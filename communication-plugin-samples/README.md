@@ -20,6 +20,8 @@ Available samples:
 - `mosquitto` - Eclipse Mosquitto 2 on port `1883`; GG on `10308`, Graft Vision on `10408`
 - `pulsar` - Apache Pulsar 3.3.0 standalone on binary port `6650`, admin on host `18081`; GG on `10314`, Graft Vision on `10414`
 - `zeromq` - no broker; one GG binds ZeroMQ `5555` (published on the host); GG on `10320`, Graft Vision on `10420`
+- `wire` - no broker; one GG binds TCP `5560` (published on the host); GG on `10318`, Graft Vision on `10418`
+- `aeron` - no broker; one GG subscribes to UDP `40123`; GG on `10315`, Graft Vision on `10415`
 - `rocketmq` - Apache RocketMQ 5.3.2 NameServer, broker, and gRPC proxy; proxy on host `8081`; GG on `10316`, Graft Vision on `10416`
 
 The corresponding Graft Vision ports are `10401` through `10405`.

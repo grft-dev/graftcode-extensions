@@ -61,18 +61,45 @@ void assignString(const nlohmann::json& object, const char* key, std::string& de
     }
 }
 
+bool looksLikePlugin(const nlohmann::json& object) {
+    if (!object.is_object()) {
+        return false;
+    }
+    if (object.contains("name") && object["name"].is_string() &&
+        acceptedName(object["name"].get<std::string>())) {
+        return true;
+    }
+    return object.contains("serviceUrl") || object.contains("requestTopic") ||
+           object.contains("replyTopic") || object.contains("queue") || object.contains("replyQueue");
+}
+
+const nlohmann::json* nestedPlugin(const nlohmann::json& object) {
+    if (!object.contains("plugin") || !object["plugin"].is_object()) {
+        return nullptr;
+    }
+    const nlohmann::json& plugin = object["plugin"];
+    if (looksLikePlugin(plugin)) {
+        return &plugin;
+    }
+    return nullptr;
+}
+
 const nlohmann::json* pluginObject(const nlohmann::json& root) {
-    if (root.contains("name") || root.contains("serviceUrl") || root.contains("host") ||
-        root.contains("requestTopic") || root.contains("queue")) {
-        return &root;
-    }
-    if (!root.contains("configurations") || !root["configurations"].is_object()) {
-        return &root;
-    }
-    for (auto it = root["configurations"].begin(); it != root["configurations"].end(); ++it) {
-        if (it->is_object() && it->contains("plugin") && (*it)["plugin"].is_object()) {
-            return &(*it)["plugin"];
+    // The calling runtime wraps the plugin under configurations → package → plugin
+    // and also puts its own name (the package key) and host ("plugin|...") on the
+    // parent. A parent name is not the library name.
+    if (root.contains("configurations") && root["configurations"].is_object()) {
+        for (auto it = root["configurations"].begin(); it != root["configurations"].end(); ++it) {
+            if (!it->is_object()) {
+                continue;
+            }
+            if (const nlohmann::json* plugin = nestedPlugin(*it)) {
+                return plugin;
+            }
         }
+    }
+    if (const nlohmann::json* plugin = nestedPlugin(root)) {
+        return plugin;
     }
     return &root;
 }
@@ -136,7 +163,9 @@ PulsarConfig ParsePulsarConfig(const char* configJson, bool requireName) {
     const nlohmann::json& object = *pluginObject(root);
 
     assignString(object, "name", config.name);
-    if (requireName && !acceptedName(config.name)) {
+    if (config.name.empty()) {
+        config.name = "PulsarPlugin";
+    } else if (requireName && !acceptedName(config.name)) {
         throw std::runtime_error("Pulsar plugin name must be PulsarPlugin or libPulsarPlugin");
     }
 

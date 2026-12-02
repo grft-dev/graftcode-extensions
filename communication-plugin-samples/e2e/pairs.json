@@ -283,6 +283,41 @@
           "replyTopic": "graft-replies-python"
         }
       }
+    },
+    "wire": {
+      "pluginDir": "communication-plugins/wire",
+      "pluginStem": "WirePlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1"
+      },
+      "callees": {
+        "netcore": {
+          "port": 5560
+        },
+        "python": {
+          "port": 5561
+        }
+      }
+    },
+    "aeron": {
+      "pluginDir": "communication-plugins/aeron",
+      "pluginStem": "AeronPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "endpoint": "127.0.0.1:40123",
+        "replyEndpoint": "127.0.0.1:40124"
+      },
+      "callees": {
+        "netcore": {
+          "endpoint": "127.0.0.1:40123",
+          "replyEndpoint": "127.0.0.1:40124"
+        },
+        "python": {
+          "endpoint": "127.0.0.1:40125",
+          "replyEndpoint": "127.0.0.1:40126"
+        }
+      }
     }
   }
 }

@@ -134,6 +134,42 @@ namespace Graftcode::Plugins::Aeron
 			return static_cast<std::uint32_t>(parsed);
 		}
 
+		bool IsLibraryName(const std::string& name)
+		{
+			return name == "AeronPlugin" || name == "libAeronPlugin";
+		}
+
+		const Json* SelectConfig(const Json& root)
+		{
+			if (root.contains("configurations") && root["configurations"].is_object()) {
+				for (auto it = root["configurations"].begin(); it != root["configurations"].end(); ++it) {
+					if (!it->is_object() || !it->contains("plugin") || !(*it)["plugin"].is_object()) {
+						continue;
+					}
+					return &(*it)["plugin"];
+				}
+			}
+			if (root.contains("plugin") && root["plugin"].is_object()) {
+				const auto name = root.find("name");
+				const bool parentIsLibrary = name != root.end() && name->is_string() && IsLibraryName(name->get<std::string>());
+				if (!parentIsLibrary) {
+					return &root["plugin"];
+				}
+			}
+			return &root;
+		}
+
+		void FinishName(AeronConfig& config)
+		{
+			if (config.name.empty()) {
+				config.name = "AeronPlugin";
+				return;
+			}
+			if (!IsLibraryName(config.name)) {
+				throw std::runtime_error("Aeron plugin name must be AeronPlugin or libAeronPlugin");
+			}
+		}
+
 		void ApplyCommonFields(const Json& node, AeronConfig& config, bool server)
 		{
 			if (!node.is_object()) {
@@ -144,9 +180,6 @@ namespace Graftcode::Plugins::Aeron
 					throw std::runtime_error("Aeron: invalid name");
 				}
 				config.name = node["name"].get<std::string>();
-			}
-			else if (server) {
-				throw std::runtime_error("Aeron server: missing required field 'name'");
 			}
 
 			if (node.contains("endpoint")) {
@@ -191,7 +224,8 @@ namespace Graftcode::Plugins::Aeron
 		if (!parsed.has_value()) {
 			throw std::runtime_error("Aeron client: configuration is not JSON");
 		}
-		ApplyCommonFields(*parsed, config, false);
+		ApplyCommonFields(*SelectConfig(*parsed), config, false);
+		FinishName(config);
 	}
 
 	void ApplyServerConfig(const std::string& jsonSource, AeronConfig& config)
@@ -203,9 +237,7 @@ namespace Graftcode::Plugins::Aeron
 		if (!parsed.has_value()) {
 			throw std::runtime_error("Aeron server: configuration is not JSON");
 		}
-		ApplyCommonFields(*parsed, config, true);
-		if (config.name.empty()) {
-			throw std::runtime_error("Aeron server: missing required field 'name'");
-		}
+		ApplyCommonFields(*SelectConfig(*parsed), config, true);
+		FinishName(config);
 	}
 }

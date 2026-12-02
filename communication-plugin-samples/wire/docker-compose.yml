@@ -1,0 +1,17 @@
+# Gateway binds the socket. One gateway, no broker.
+
+name: graftcode-wire
+
+services:
+  server:
+    container_name: graftcode-wire-server
+    image: graftcode-wire-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: wire
+    ports:
+      - "10318:10301"
+      - "10418:10401"
+      - "5560:5560"

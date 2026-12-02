@@ -6,6 +6,7 @@ services:
     container_name: graftcode-rocketmq-namesrv
     environment:
       JAVA_OPT_EXT: "-Xms256m -Xmx512m"
+    command: ["nameserver"]
     healthcheck:
       test: ["CMD-SHELL", "sh mqadmin getNamesrvConfig -n 127.0.0.1:9876"]
       interval: 5s

@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [rabbitmq, servicebus, kafka, sqs, pubsub, beanstalk, activemq, bull, crossbar, malamute, nats, nsq, pulsar, mosquitto, zeromq, rocketmq]
+        plugin: [rabbitmq, servicebus, kafka, sqs, pubsub, beanstalk, activemq, bull, crossbar, malamute, nats, nsq, pulsar, mosquitto, zeromq, rocketmq, wire, aeron]
         platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-14]
 
     steps:
@@ -243,6 +243,30 @@ jobs:
             zeromq)
               echo "DIRECTORY=communication-plugins/zeromq" >> "$GITHUB_ENV"
               echo "ARTIFACT_PATH=communication-plugins/zeromq/build/ZeromqPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            aeron)
+              echo "DIRECTORY=communication-plugins/aeron" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/aeron/build/AeronPlugin" >> "$GITHUB_ENV"
+              echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
+              if [ "${{ runner.os }}" = "Linux" ]; then
+                echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              else
+                echo "INSTALL_PACKAGES=cmake" >> "$GITHUB_ENV"
+              fi
+              ;;
+            wire)
+              echo "DIRECTORY=communication-plugins/wire" >> "$GITHUB_ENV"
+              echo "ARTIFACT_PATH=communication-plugins/wire/build/WirePlugin" >> "$GITHUB_ENV"
               echo "CONFIGURE_ARGS=" >> "$GITHUB_ENV"
               if [ "${{ runner.os }}" = "Linux" ]; then
                 echo "INSTALL_PACKAGES=build-essential cmake git patchelf" >> "$GITHUB_ENV"

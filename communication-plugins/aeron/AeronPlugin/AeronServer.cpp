@@ -163,9 +163,6 @@ namespace Graftcode::Plugins::Aeron
 		try {
 			auto session = std::make_unique<Session>();
 			session->driver.Start();
-			logInfo(
-				"Aeron server '" + config_.name + "' media driver directory " + session->driver.Directory() +
-				" listening on " + config_.endpoint + " stream " + std::to_string(config_.requestStream));
 			session->subscription = AddSubscription(
 				session->driver.Client(),
 				ChannelForEndpoint(config_.endpoint),
@@ -173,6 +170,9 @@ namespace Graftcode::Plugins::Aeron
 			if (aeron_fragment_assembler_create(&session->assembler, &AeronServerPoll::OnAssembled, this) < 0) {
 				throw std::runtime_error(AeronError("aeron_fragment_assembler_create"));
 			}
+			logInfo(
+				"Aeron server '" + config_.name + "' media driver directory " + session->driver.Directory() +
+				" listening on " + config_.endpoint + " stream " + std::to_string(config_.requestStream));
 			session_ = std::move(session);
 
 			while (!stopRequested_.load(std::memory_order_acquire)) {

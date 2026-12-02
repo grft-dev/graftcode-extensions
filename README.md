@@ -22,16 +22,18 @@ Official open-source Graftcode Gateway plugins. Each plugin carries Graft calls 
 | [pulsar](communication-plugins/pulsar/Readme.md) | Apache Pulsar | request/reply | [communication-plugin-samples/pulsar](communication-plugin-samples/pulsar) | [Readme](communication-plugins/pulsar/Readme.md) |
 | [zeromq](communication-plugins/zeromq/Readme.md) | ZeroMQ (ROUTER/DEALER) | request/reply | [communication-plugin-samples/zeromq](communication-plugin-samples/zeromq) | [Readme](communication-plugins/zeromq/Readme.md) |
 | [rocketmq](communication-plugins/rocketmq/Readme.md) | Apache RocketMQ 5 (gRPC proxy) | request/reply | [communication-plugin-samples/rocketmq](communication-plugin-samples/rocketmq) | [Readme](communication-plugins/rocketmq/Readme.md) |
+| [wire](communication-plugins/wire/Readme.md) | Wire (raw TCP) | request/reply | [communication-plugin-samples/wire](communication-plugin-samples/wire) | [Readme](communication-plugins/wire/Readme.md) |
+| [aeron](communication-plugins/aeron/Readme.md) | Aeron (UDP unicast) | request/reply | [communication-plugin-samples/aeron](communication-plugin-samples/aeron) | [Readme](communication-plugins/aeron/Readme.md) |
 
 All local Docker setups, ports, and startup instructions are documented in
 [communication-plugin-samples/README.md](communication-plugin-samples/README.md). Each setup starts its middleware and
-three Gateway servers consuming from the same request destination. The ZeroMQ sample starts one Gateway and no broker. That process binds the ZeroMQ port.
+three Gateway servers consuming from the same request destination. The ZeroMQ sample starts one Gateway and no broker. That process binds the ZeroMQ port. The Wire sample starts one Gateway and no broker. That process binds TCP port `5560`. The Aeron sample starts one Gateway and no broker. That process subscribes to UDP `40123`.
 
 Payment provider plugins for paid MCP tools (x402 in the Gateway core) live under [payment-plugins](payment-plugins/README.md): [zevio](payment-plugins/zevio/Readme.md) (`payment.zevio`). They are not transport plugins and are loaded through the Gateway `--paymentConfig`, not `--config`.
 
 OpenTelemetry / Application Insights lives under [observability/opentelemetry](observability/opentelemetry/dotnet/appinsights/GraftCode.Netcore.Telemetry.AppInsightsConnector/README.md). It is not a transport plugin.
 
-Use RabbitMQ or Kafka when you already run that broker. The Kafka plugin also talks to Redpanda, which exposes the Kafka API; the local compose file publishes it on `localhost:19092`. Use Service Bus or SQS when the deployment is already on Azure or AWS. Use Pub/Sub when the deployment is already on Google Cloud. Use Beanstalk when you already run beanstalkd. SQS and Pub/Sub each need one reply destination per client process; Service Bus can share one session-enabled reply queue. Each Beanstalk client watches its own reply tube. Each Bull client pops its own reply list (`bull:graft.replies.<instance>:wait`). Use Crossbar when you already run a Crossbar.io router. Several gateways can register the same procedure; the plugin asks the router for round-robin invocations. Use NATS when you already run that broker. Several gateways on the same subject join queue group `graft`, so one of them receives each request. Each client subscribes to a private inbox `_INBOX.<instance>.*`. Use NSQ when you already run nsqd. Each client subscribes to its own reply topic (`graft_replies_<instance>`, channel `graft`); gateways share channel `gg` on the request topic. Use Mosquitto when you already run an MQTT broker. Each gateway needs its own request topic, because MQTT delivers a copy of every message to every subscriber. Use Pulsar when you already run that broker. Each client keeps a private subscription on the reply topic and accepts only its `correlation-id`. Several gateways share the subscription `graft-gateway` on the request topic. Use ZeroMQ when the client connects straight to the gateway over TCP. The gateway binds one ROUTER socket (`tcp://*:5555` by default) and each client connects with a DEALER. Each gateway process needs its own port. Use RocketMQ when you already run a RocketMQ 5 gRPC proxy. The plugin does not speak the 4.x remoting protocol. Gateways share consumer group `graft-gateway` on the request topic, and each client uses its own group `graft-client-<id>` on the reply topic.
+Use RabbitMQ or Kafka when you already run that broker. The Kafka plugin also talks to Redpanda, which exposes the Kafka API; the local compose file publishes it on `localhost:19092`. Use Service Bus or SQS when the deployment is already on Azure or AWS. Use Pub/Sub when the deployment is already on Google Cloud. Use Beanstalk when you already run beanstalkd. SQS and Pub/Sub each need one reply destination per client process; Service Bus can share one session-enabled reply queue. Each Beanstalk client watches its own reply tube. Each Bull client pops its own reply list (`bull:graft.replies.<instance>:wait`). Use Crossbar when you already run a Crossbar.io router. Several gateways can register the same procedure; the plugin asks the router for round-robin invocations. Use NATS when you already run that broker. Several gateways on the same subject join queue group `graft`, so one of them receives each request. Each client subscribes to a private inbox `_INBOX.<instance>.*`. Use NSQ when you already run nsqd. Each client subscribes to its own reply topic (`graft_replies_<instance>`, channel `graft`); gateways share channel `gg` on the request topic. Use Mosquitto when you already run an MQTT broker. Each gateway needs its own request topic, because MQTT delivers a copy of every message to every subscriber. Use Pulsar when you already run that broker. Each client keeps a private subscription on the reply topic and accepts only its `correlation-id`. Several gateways share the subscription `graft-gateway` on the request topic. Use ZeroMQ when the client connects straight to the gateway over TCP. The gateway binds one ROUTER socket (`tcp://*:5555` by default) and each client connects with a DEALER. Each gateway process needs its own port. Use Aeron when the client sends to the gateway over UDP unicast. There is no broker: the gateway subscribes to `127.0.0.1:40123` and each client binds its own reply port. Each process starts its own media driver. Use Wire when the client connects straight to the gateway over a raw TCP socket. The gateway binds `127.0.0.1:5560` by default, and one connection carries concurrent calls matched by a correlation id. Each gateway process needs its own port. Use RocketMQ when you already run a RocketMQ 5 gRPC proxy. The plugin does not speak the 4.x remoting protocol. Gateways share consumer group `graft-gateway` on the request topic, and each client uses its own group `graft-client-<id>` on the reply topic.
 
 ## Release archives
 
@@ -259,6 +261,29 @@ ZeroMQ (`communication-plugins/zeromq/Readme.md`). There is no broker. The sampl
   "name": "ZeromqPlugin",
   "host": "localhost",
   "port": 5555,
+  "rpcTimeoutMs": 30000
+}
+```
+
+Aeron (`communication-plugins/aeron/Readme.md`). There is no broker. The sample subscribes to UDP `40123` and publishes the Gateway on `10315` and Graft Vision on `10415`:
+
+```json
+{
+  "name": "AeronPlugin",
+  "endpoint": "127.0.0.1:40123",
+  "requestStream": 1001,
+  "replyStream": 1002,
+  "rpcTimeoutMs": 30000
+}
+```
+
+Wire (`communication-plugins/wire/Readme.md`). There is no broker. The sample binds `5560` and publishes the Gateway on `10318` and Graft Vision on `10418`:
+
+```json
+{
+  "name": "WirePlugin",
+  "host": "127.0.0.1",
+  "port": 5560,
   "rpcTimeoutMs": 30000
 }
 ```
