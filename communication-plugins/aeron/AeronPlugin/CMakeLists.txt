@@ -46,6 +46,9 @@ if(NOT EXISTS "${aeron_SOURCE_DIR}/aeron-driver/src/main/c/CMakeLists.txt")
 	message(FATAL_ERROR "Aeron 1.46.7 media driver sources were not fetched from tag 1.46.7")
 endif()
 
+set(AERON_SRC "${aeron_SOURCE_DIR}")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/patch-aeron-src.cmake")
+
 set(AERON_C_CLIENT_SOURCE_PATH "${aeron_SOURCE_DIR}/aeron-client/src/main/c")
 find_package(Threads REQUIRED)
 add_subdirectory(

@@ -224,12 +224,16 @@ target_compile_definitions(pulsar_static
         BOOST_ALL_NO_LIB
         BOOST_ALLOW_DEPRECATED_HEADERS
         CURL_STATICLIB
+)
+if(WIN32)
+    target_compile_definitions(pulsar_static PRIVATE
         WIN32_LEAN_AND_MEAN
         NOGDI
         NOMINMAX
         _CRT_SECURE_NO_WARNINGS
         _WIN32_WINNT=0x0A00
-)
+    )
+endif()
 if(MSVC)
     target_compile_options(pulsar_static PRIVATE /W0 /wd4244 /wd4267 /wd4018 /wd4715 /wd4251 /wd4275 /wd4819)
 else()
