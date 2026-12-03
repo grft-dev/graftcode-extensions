@@ -6,7 +6,8 @@ set(thread_c "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.c")
 set(thread_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.h")
 set(atomic_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_atomic.h")
 set(platform_h "${AERON_SRC}/aeron-client/src/main/c/util/aeron_platform.h")
-foreach(required IN ITEMS "${thread_c}" "${thread_h}" "${atomic_h}" "${platform_h}")
+set(dlopen_c "${AERON_SRC}/aeron-client/src/main/c/util/aeron_dlopen.c")
+foreach(required IN ITEMS "${thread_c}" "${thread_h}" "${atomic_h}" "${platform_h}" "${dlopen_c}")
     if(NOT EXISTS "${required}")
         message(FATAL_ERROR "Aeron source was not populated: ${required}")
     endif()
@@ -52,6 +53,24 @@ if(NOT atomic_text MATCHES "AERON_COMPILER_MSVC\\) && \\(defined\\(AERON_CPU_X64
         message(FATAL_ERROR "Aeron 1.46.7 aeron_atomic.h has no MSVC x64 branch to extend")
     endif()
     file(WRITE "${atomic_h}" "${atomic_text}")
+endif()
+
+# FreeLibrary exists on ARM64. The stock delete path only allows MSVC x64.
+file(READ "${dlopen_c}" dlopen_text)
+set(dlopen_msvc_arm "defined(AERON_COMPILER_MSVC) && (defined(AERON_CPU_X64) || defined(AERON_CPU_ARM))")
+if(NOT dlopen_text MATCHES "FreeLibrary")
+    message(FATAL_ERROR "Aeron 1.46.7 aeron_dlopen.c has no FreeLibrary call")
+endif()
+if(NOT dlopen_text MATCHES "AERON_COMPILER_MSVC\\) && \\(defined\\(AERON_CPU_X64\\) \\|\\| defined\\(AERON_CPU_ARM\\)\\)")
+    set(dlopen_original "${dlopen_text}")
+    string(REPLACE
+        "defined(AERON_COMPILER_MSVC) && defined(AERON_CPU_X64)"
+        "${dlopen_msvc_arm}"
+        dlopen_text "${dlopen_text}")
+    if(dlopen_text STREQUAL dlopen_original)
+        message(FATAL_ERROR "Aeron 1.46.7 aeron_dlopen.c has no MSVC x64 FreeLibrary guard")
+    endif()
+    file(WRITE "${dlopen_c}" "${dlopen_text}")
 endif()
 
 # _mm_pause is an x86 intrinsic. YieldProcessor() is the per-arch pause in winnt.h.

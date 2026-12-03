@@ -205,6 +205,13 @@ file(GLOB PULSAR_LIB_SOURCES CONFIGURE_DEPENDS
 )
 
 add_library(pulsar_static STATIC ${PULSAR_LIB_SOURCES} "${PULSAR_PB_CC}")
+# crc32c_sse42.cc calls SSE4.2 and PCLMUL intrinsics. GCC and Clang reject
+# those unless this translation unit is built with the matching target features.
+if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+    set_source_files_properties(
+        "${pulsar_src_SOURCE_DIR}/lib/checksum/crc32c_sse42.cc"
+        PROPERTIES COMPILE_OPTIONS "-msse4.2;-mpclmul")
+endif()
 set_target_properties(pulsar_static PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON

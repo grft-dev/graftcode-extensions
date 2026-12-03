@@ -23,13 +23,13 @@ string(REPLACE
     "find_package(OpenSSL 1.1 REQUIRED)"
     "find_package(OpenSSL REQUIRED)"
     text "${text}")
-# Abseil 2026 keeps only ABSL_LOCKS_EXCLUDED / ABSL_GUARDED_BY. On MSVC those
-# attributes are empty, so the unprefixed names the 5.1.1 client uses can be
-# empty macros forced in ahead of every translation unit.
+# Abseil 2026 keeps only ABSL_LOCKS_EXCLUDED / ABSL_GUARDED_BY. The 5.1.1
+# client still uses the unprefixed names, so force them to empty macros on
+# every compiler. GCC and Clang otherwise parse LOCKS_EXCLUDED as a function.
 if(NOT text MATCHES "msvc_annotations.h")
     string(REPLACE
         "find_package(absl REQUIRED)"
-        "find_package(absl REQUIRED)\nif(MSVC)\n  add_compile_options(/FI\"\${CMAKE_CURRENT_SOURCE_DIR}/msvc_annotations.h\")\nendif()"
+        "find_package(absl REQUIRED)\nif(MSVC)\n  add_compile_options(/FI\"\${CMAKE_CURRENT_SOURCE_DIR}/msvc_annotations.h\")\nelse()\n  add_compile_options(-include \"\${CMAKE_CURRENT_SOURCE_DIR}/msvc_annotations.h\")\nendif()"
         text "${text}")
 endif()
 if(NOT text STREQUAL original)
