@@ -78,13 +78,16 @@ target_compile_definitions(aeron_driver_static PRIVATE
 	AERON_VERSION_PATCH=7
 	"AERON_VERSION_GITSHA=\"1.46.7\""
 	_FILE_OFFSET_BITS=64
-	NOMINMAX
-	WIN32
-	_CRT_SECURE_NO_WARNINGS
-	_CRT_NONSTDC_NO_WARNINGS
 )
 if(MSVC)
-	target_compile_definitions(aeron_driver_static PRIVATE _ENABLE_EXTENDED_ALIGNED_STORAGE)
+	# WIN32 is already predefined by MSVC. NOMINMAX and the CRT macros must
+	# not leak onto macOS, where the same driver target is compiled.
+	target_compile_definitions(aeron_driver_static PRIVATE
+		NOMINMAX
+		WIN32
+		_CRT_SECURE_NO_WARNINGS
+		_CRT_NONSTDC_NO_WARNINGS
+		_ENABLE_EXTENDED_ALIGNED_STORAGE)
 endif()
 
 target_link_libraries(${target_name} PRIVATE aeron_driver_static nlohmann_json::nlohmann_json)

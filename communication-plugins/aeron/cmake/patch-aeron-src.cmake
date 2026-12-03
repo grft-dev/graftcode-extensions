@@ -3,22 +3,27 @@ if(NOT DEFINED AERON_SRC)
 endif()
 
 set(thread_c "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.c")
+set(thread_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.h")
+set(atomic_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_atomic.h")
 set(platform_h "${AERON_SRC}/aeron-client/src/main/c/util/aeron_platform.h")
-foreach(required IN ITEMS "${thread_c}" "${platform_h}")
+foreach(required IN ITEMS "${thread_c}" "${thread_h}" "${atomic_h}" "${platform_h}")
     if(NOT EXISTS "${required}")
         message(FATAL_ERROR "Aeron source was not populated: ${required}")
     endif()
 endforeach()
 
-file(READ "${thread_c}" thread_text)
-set(thread_original "${thread_text}")
-string(REPLACE
-    "#if defined(Darwin)"
-    "#if defined(__APPLE__)"
-    thread_text "${thread_text}")
-if(NOT thread_text STREQUAL thread_original)
-    file(WRITE "${thread_c}" "${thread_text}")
-endif()
+# Apple Clang defines __APPLE__, never Darwin. 1.46.7 uses defined(Darwin)
+# for the one-argument pthread_setname_np, so the check is false on macOS.
+file(GLOB_RECURSE aeron_sources LIST_DIRECTORIES false
+    "${AERON_SRC}/*.c"
+    "${AERON_SRC}/*.h")
+foreach(source IN LISTS aeron_sources)
+    file(READ "${source}" text)
+    string(REPLACE "defined(Darwin)" "defined(__APPLE__)" patched "${text}")
+    if(NOT patched STREQUAL text)
+        file(WRITE "${source}" "${patched}")
+    endif()
+endforeach()
 
 file(READ "${platform_h}" platform_text)
 set(platform_original "${platform_text}")
@@ -28,4 +33,37 @@ string(REGEX REPLACE
     platform_text "${platform_text}")
 if(NOT platform_text STREQUAL platform_original)
     file(WRITE "${platform_h}" "${platform_text}")
+endif()
+if(NOT platform_text MATCHES "_M_ARM64")
+    message(FATAL_ERROR "Aeron 1.46.7 aeron_platform.h did not gain an _M_ARM64 CPU case")
+endif()
+
+# MSVC atomics are Interlocked* and exist on ARM64. The stock header only
+# accepts AERON_CPU_X64, so Windows ARM hits #error Unsupported platform!
+file(READ "${atomic_h}" atomic_text)
+set(atomic_msvc_arm "defined(AERON_COMPILER_MSVC) && (defined(AERON_CPU_X64) || defined(AERON_CPU_ARM))")
+if(NOT atomic_text MATCHES "AERON_COMPILER_MSVC\\) && \\(defined\\(AERON_CPU_X64\\) \\|\\| defined\\(AERON_CPU_ARM\\)\\)")
+    set(atomic_original "${atomic_text}")
+    string(REPLACE
+        "defined(AERON_COMPILER_MSVC) && defined(AERON_CPU_X64)"
+        "${atomic_msvc_arm}"
+        atomic_text "${atomic_text}")
+    if(atomic_text STREQUAL atomic_original)
+        message(FATAL_ERROR "Aeron 1.46.7 aeron_atomic.h has no MSVC x64 branch to extend")
+    endif()
+    file(WRITE "${atomic_h}" "${atomic_text}")
+endif()
+
+# _mm_pause is an x86 intrinsic. YieldProcessor() is the per-arch pause in winnt.h.
+file(READ "${thread_h}" thread_header)
+if(NOT thread_header MATCHES "proc_yield YieldProcessor")
+    set(thread_header_original "${thread_header}")
+    string(REPLACE
+        "#define proc_yield _mm_pause"
+        "#if defined(AERON_CPU_ARM)\n#define proc_yield YieldProcessor\n#else\n#define proc_yield _mm_pause\n#endif"
+        thread_header "${thread_header}")
+    if(thread_header STREQUAL thread_header_original)
+        message(FATAL_ERROR "Aeron 1.46.7 aeron_thread.h has no proc_yield _mm_pause define")
+    endif()
+    file(WRITE "${thread_h}" "${thread_header}")
 endif()
