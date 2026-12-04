@@ -4,6 +4,8 @@ set(target_name payment_zevio)
 
 add_library(${target_name} SHARED
         "ZevioProvider.cpp"
+        "ZevioMoney.cpp"
+        "ZevioProductPayment.cpp"
         "HttpClient.cpp"
 )
 

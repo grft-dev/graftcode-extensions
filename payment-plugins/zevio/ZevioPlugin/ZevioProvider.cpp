@@ -8,12 +8,17 @@
 //    and goes straight to POST /payments/{qrId}. In sdk mode, always GET /qr/{qrId} (fresh), requires the offer
 //    to be ACTIVE with exactly the quoted price, then posts. POST body sets metadata.challenge_id = sessionRef.
 //    Returns paymentUrl (destinationLink) and shortUrl (link).
+//  - createSession, product payment (sdk mode, reference is not an offer): POST /payments with title, net amount and taxRate
+//    computed from the quoted gross amount, customer, expiresInMinutes, successUrl/cancelUrl (config), metadata.challenge_id.
+//    Returns paymentUrl (destinationLink) and shortUrl (link). Needs no offer in Zevio.
 //  - verify: GET /payments (newest first, filtered by offer and creation time) and find the payment whose
 //    metadata.challenge_id == sessionRef. SUCCESS = paid; PENDING/FAILED (or none yet) = pending; others = failed.
 // Knows nothing about x402/MCP – that is Graftcode Gateway core. Never logs or returns the API key.
 
 #include "PaymentProviderAbi.h"
 #include "HttpClient.h"
+#include "ZevioMoney.h"
+#include "ZevioProductPayment.h"
 
 #include <nlohmann/json.hpp>
 
@@ -66,24 +71,6 @@ namespace {
 		}
 		return out;
 	}
-	/** JSON number or decimal string -> minor units (grosze). */
-	long long toMinor(const json& v) {
-		if (v.is_number_integer()) return v.get<long long>() * 100;
-		if (v.is_number()) return std::llround(v.get<double>() * 100.0);
-		if (v.is_string()) {
-			const std::string s = v.get<std::string>();
-			const auto dot = s.find('.');
-			std::string frac = dot == std::string::npos ? "" : s.substr(dot + 1);
-			while (frac.size() < 2) frac += '0';
-			return std::stoll(s.substr(0, dot)) * 100 + std::stoll(frac.substr(0, 2));
-		}
-		throw std::runtime_error("amount is not a number");
-	}
-	std::string formatMinor(long long minor) {
-		std::string frac = std::to_string(minor % 100);
-		if (frac.size() < 2) frac = "0" + frac;
-		return std::to_string(minor / 100) + "." + frac;
-	}
 	/** "2026-11-23T12:30:00Z" minus N seconds -> "2026-11-23T12:20:00.000Z" (Zevio 'from' filter). */
 	std::string isoMinus(const std::string& iso, long long seconds) {
 		std::tm tm{};
@@ -127,6 +114,13 @@ namespace {
 			for (auto& [k, v] : config["offers"].items())
 				if (!v.is_string() || v.get<std::string>().rfind("qr_", 0) != 0)
 					errors.push_back("offers." + k + " must be a Zevio offer id (qr_...)");
+		if (config.contains("productPayments") && !config["productPayments"].is_boolean())
+			errors.push_back("productPayments must be true or false");
+		if (config.contains("defaultTaxRate") && (!config["defaultTaxRate"].is_number() || config["defaultTaxRate"].get<double>() < 0.0 || config["defaultTaxRate"].get<double>() > 100.0))
+			errors.push_back("defaultTaxRate must be a number between 0 and 100");
+		for (const char* urlKey : { "successUrl", "cancelUrl" })
+			if (config.contains(urlKey) && (!config[urlKey].is_string() || config[urlKey].get<std::string>().rfind("http", 0) != 0))
+				errors.push_back(std::string(urlKey) + " must be an http(s) URL");
 		return errors;
 	}
 
@@ -149,6 +143,9 @@ struct PaymentProviderInstance {
 	std::string customerEmail;
 	std::string language;
 	std::string environment;
+	// Product payments (sdk mode, reference is not an offer): POST /payments with a caller-given title and amount.
+	bool productPayments{ true };
+	ZevioProductPayment::Defaults productDefaults;
 
 	json getJson(const std::string& path) const {
 		const HttpResponse r = http->send("GET", path, "");
@@ -170,7 +167,7 @@ struct PaymentProviderInstance {
 
 	/** Gross price of the offer (totalAmount includes VAT; amount is net). */
 	static long long offerPriceMinor(const json& offer) {
-		return toMinor(offer.contains("totalAmount") ? offer["totalAmount"] : offer["amount"]);
+		return ZevioMoney::toMinor(offer.contains("totalAmount") ? offer["totalAmount"] : offer["amount"]);
 	}
 
 	json quote(const json& req) const {
@@ -187,7 +184,7 @@ struct PaymentProviderInstance {
 			return errorResult("offer_invalid", "Zevio offer " + qrId + " has no valid price");
 		return json{
 			{"ok", true},
-			{"amount", formatMinor(priceMinor)},
+			{"amount", ZevioMoney::formatMinor(priceMinor)},
 			{"currency", currency},
 			{"description", offer.value("title", "")},
 			{"reference", key},
@@ -198,24 +195,27 @@ struct PaymentProviderInstance {
 	json createSession(const json& req) const {
 		const std::string reference = req.value("reference", "");
 		const std::string qrId = resolveOffer(reference);
+		std::string pricingMode = lower(req.value("pricingMode", "offer"));
+		if (pricingMode.empty()) pricingMode = "offer";
+		// sdk mode and the reference is not an offer: the caller sets title and amount, no predefined offer is needed.
+		if (qrId.empty() && pricingMode == "sdk" && productPayments)
+			return createProductSession(req);
 		if (qrId.empty())
 			return errorResult("offer_not_configured", "No Zevio offer configured for reference '" + reference + "'");
 
 		// "offer" (the default, including when pricingMode is missing or empty): GG already took the price from
 		// Quote / its catalog — do not GET /qr again (avoids a second read and a later 402 failing if the provider
 		// is briefly unavailable). "sdk" mode always fetches a fresh offer and checks.
-		std::string pricingMode = lower(req.value("pricingMode", "offer"));
-		if (pricingMode.empty()) pricingMode = "offer";
 		if (pricingMode != "offer") {
 			const json offer = readOffer(qrId);
 			if (lower(offer.value("status", "")) != "active")
 				return errorResult("offer_inactive", "Zevio offer " + qrId + " is not active");
 			const long long offerMinor = offerPriceMinor(offer);
 			const std::string offerCurrency = upper(offer.value("currency", ""));
-			const long long quoteMinor = toMinor(req["amount"]);
+			const long long quoteMinor = ZevioMoney::toMinor(req["amount"]);
 			if (offerMinor != quoteMinor || offerCurrency != upper(req.value("currency", "")))
-				return errorResult("price_mismatch", "Zevio offer " + qrId + " costs " + formatMinor(offerMinor) + " " + offerCurrency
-					+ ", the merchant quoted " + formatMinor(quoteMinor) + " " + upper(req.value("currency", "")));
+				return errorResult("price_mismatch", "Zevio offer " + qrId + " costs " + ZevioMoney::formatMinor(offerMinor) + " " + offerCurrency
+					+ ", the merchant quoted " + ZevioMoney::formatMinor(quoteMinor) + " " + upper(req.value("currency", "")));
 		}
 
 		json metadata = req.value("metadata", json::object());
@@ -243,9 +243,33 @@ struct PaymentProviderInstance {
 		};
 	}
 
+	/** Product payment: POST /payments (hosted page, no offer). Zevio creates the payment record only when the payer pays. */
+	json createProductSession(const json& req) const {
+		json body;
+		try { body = ZevioProductPayment::buildBody(req, productDefaults); }
+		catch (const std::exception& e) { return errorResult("invalid_product_payment", e.what()); }
+		const HttpResponse r = http->send("POST", "payments", body.dump());
+		if (r.status < 200 || r.status >= 300)
+			return errorResult("zevio_error", "POST /payments -> " + describe(r));
+		const json created = json::parse(r.body);
+		const std::string link = created.value("link", "");
+		const std::string destination = created.value("destinationLink", "");
+		if (link.empty() && destination.empty())
+			return errorResult("zevio_error", "Zevio returned no payment link");
+		return json{
+			{"ok", true},
+			{"scheme", "zevio-checkout"},
+			{"sessionId", req.value("sessionRef", "")},
+			{"paymentUrl", destination.empty() ? link : destination},
+			{"shortUrl", link.empty() ? destination : link}
+		};
+	}
+
 	json verify(const json& req) const {
 		const std::string sessionRef = req.value("sessionRef", "");
 		std::string url = "payments?limit=100&sortBy=createdAt&sortOrder=desc";
+		// Offer payments are narrowed by qrId. A product payment has no offer (reference is not an offer), so the list is
+		// only narrowed by creation time; the payment is still found by metadata.challenge_id below.
 		const std::string qrId = resolveOffer(req.value("reference", ""));
 		if (!qrId.empty()) url += "&qrId=" + urlEncode(qrId);
 		const std::string from = isoMinus(req.value("issuedAt", ""), 600);
@@ -278,16 +302,16 @@ struct PaymentProviderInstance {
 		if (status != "success")
 			return json{ {"status", "failed"}, {"error", "payment_not_completed:" + status}, {"detail", "Zevio payment status is " + status} };
 
-		const long long paidMinor = toMinor(newest->contains("totalAmount") ? (*newest)["totalAmount"] : (*newest)["amount"]);
+		const long long paidMinor = ZevioMoney::toMinor(newest->contains("totalAmount") ? (*newest)["totalAmount"] : (*newest)["amount"]);
 		const std::string currency = upper(newest->value("currency", ""));
 		if (currency != upper(req.value("currency", "")))
 			return json{ {"status", "failed"}, {"error", "currency_mismatch"}, {"detail", "Paid in " + currency} };
-		if (paidMinor < toMinor(req["amount"]))
-			return json{ {"status", "failed"}, {"error", "amount_too_low"}, {"detail", "Paid " + formatMinor(paidMinor)} };
+		if (paidMinor < ZevioMoney::toMinor(req["amount"]))
+			return json{ {"status", "failed"}, {"error", "amount_too_low"}, {"detail", "Paid " + ZevioMoney::formatMinor(paidMinor)} };
 		return json{
 			{"status", "paid"},
 			{"paymentId", newest->value("paymentId", newest->value("id", ""))},
-			{"amount", formatMinor(paidMinor)},
+			{"amount", ZevioMoney::formatMinor(paidMinor)},
 			{"currency", currency},
 			{"settlementStatus", "Settled"},
 			{"method", newest->value("method", "")}
@@ -306,6 +330,7 @@ PAYMENT_PLUGIN_EXPORT char* PaymentProviderCapabilities(void) {
 		{"scheme", "zevio-checkout"},
 		{"interactions", json::array({ "checkout_link" })},
 		{"pricing", json::array({ "offer", "sdk" })},
+		{"productPayments", true},
 		{"currencies", json::array({ "PLN" })},
 		{"verification", "poll"},
 		{"webhooks", false},
@@ -325,6 +350,12 @@ PAYMENT_PLUGIN_EXPORT char* PaymentProviderConfigSchema(void) {
 			{"customerEmail", { {"type", "string"}, {"default", "poc-agent@example.com"} }},
 			{"language", { {"enum", json::array({ "PL", "EN" })}, {"default", "PL"} }},
 			{"timeoutMs", { {"type", "integer"}, {"default", 30000} }},
+			{"productPayments", { {"type", "boolean"}, {"default", true},
+				{"description", "In sdk pricing mode, a reference that is not an offer is paid as a product (POST /payments) with the quoted amount and description as title"} }},
+			{"defaultTaxRate", { {"type", "number"}, {"minimum", 0}, {"maximum", 100}, {"default", 23},
+				{"description", "VAT percent for product payments. The quoted amount is gross; Zevio is sent the net amount and this rate"} }},
+			{"successUrl", { {"type", "string"}, {"pattern", "^https?://"}, {"description", "Where Zevio sends the payer after a product payment succeeds"} }},
+			{"cancelUrl", { {"type", "string"}, {"pattern", "^https?://"}, {"description", "Where Zevio sends the payer after a product payment is cancelled"} }},
 			{"offers", { {"type", "object"}, {"additionalProperties", { {"type", "string"}, {"pattern", "^qr_"} }},
 				{"description", "Offer key (tool pricing.offer or sdk quote reference) -> Zevio offer qrId"} }}
 		}}
@@ -350,6 +381,12 @@ PAYMENT_PLUGIN_EXPORT PaymentProviderInstance* CreatePaymentProvider(const char*
 		instance->offers = config.value("offers", json::object());
 		instance->customerEmail = config.value("customerEmail", "poc-agent@example.com");
 		instance->language = config.value("language", "PL");
+		instance->productPayments = config.value("productPayments", true);
+		instance->productDefaults.customerEmail = instance->customerEmail;
+		instance->productDefaults.language = instance->language;
+		instance->productDefaults.successUrl = config.value("successUrl", "");
+		instance->productDefaults.cancelUrl = config.value("cancelUrl", "");
+		instance->productDefaults.taxRate = config.value("defaultTaxRate", 23.0);
 		return instance.release();
 	}
 	catch (const std::exception& e) {
