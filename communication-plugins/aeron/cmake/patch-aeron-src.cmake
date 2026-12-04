@@ -5,9 +5,10 @@ endif()
 set(thread_c "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.c")
 set(thread_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_thread.h")
 set(atomic_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_atomic.h")
+set(atomic64_h "${AERON_SRC}/aeron-client/src/main/c/concurrent/aeron_atomic64_msvc.h")
 set(platform_h "${AERON_SRC}/aeron-client/src/main/c/util/aeron_platform.h")
 set(dlopen_c "${AERON_SRC}/aeron-client/src/main/c/util/aeron_dlopen.c")
-foreach(required IN ITEMS "${thread_c}" "${thread_h}" "${atomic_h}" "${platform_h}" "${dlopen_c}")
+foreach(required IN ITEMS "${thread_c}" "${thread_h}" "${atomic_h}" "${atomic64_h}" "${platform_h}" "${dlopen_c}")
     if(NOT EXISTS "${required}")
         message(FATAL_ERROR "Aeron source was not populated: ${required}")
     endif()
@@ -53,6 +54,26 @@ if(NOT atomic_text MATCHES "AERON_COMPILER_MSVC\\) && \\(defined\\(AERON_CPU_X64
         message(FATAL_ERROR "Aeron 1.46.7 aeron_atomic.h has no MSVC x64 branch to extend")
     endif()
     file(WRITE "${atomic_h}" "${atomic_text}")
+endif()
+
+# _InlineInterlockedAdd* is an x86/x64 compiler intrinsic. On ARM64 it is an
+# unresolved external. _InterlockedExchangeAdd* exists on both and returns the
+# value before the add, which is what the macros compute by subtracting value.
+file(READ "${atomic64_h}" atomic64_text)
+if(NOT atomic64_text MATCHES "_InterlockedExchangeAdd64")
+    set(atomic64_original "${atomic64_text}")
+    string(REPLACE
+        "_InlineInterlockedAdd64((long long volatile *)&current, (long long)value) - value"
+        "_InterlockedExchangeAdd64((long long volatile *)&current, (long long)value)"
+        atomic64_text "${atomic64_text}")
+    string(REPLACE
+        "_InlineInterlockedAdd((long volatile *)&current, (long)value) - value"
+        "_InterlockedExchangeAdd((long volatile *)&current, (long)value)"
+        atomic64_text "${atomic64_text}")
+    if(atomic64_text STREQUAL atomic64_original)
+        message(FATAL_ERROR "Aeron 1.46.7 aeron_atomic64_msvc.h has no _InlineInterlockedAdd macros")
+    endif()
+    file(WRITE "${atomic64_h}" "${atomic64_text}")
 endif()
 
 # FreeLibrary exists on ARM64. The stock delete path only allows MSVC x64.
