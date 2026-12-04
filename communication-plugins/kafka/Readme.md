@@ -46,13 +46,39 @@ docker compose up -d
 ./scripts/create-topics.sh
 ```
 
-Redpanda, broker `localhost:19092`:
+Redpanda speaks the Kafka API, so this plugin is the Redpanda transport. There is no separate library. From the host, including e2e, set `"brokers": "localhost:19092"`. A container on the Redpanda compose network uses `redpanda:9092`. The compose file does not publish host ports `9092` or `8080`.
 
 ```bash
 docker compose -f docker-compose.redpanda.yml up -d
 ```
 
-Set `"brokers": "localhost:19092"` when using Redpanda.
+`redpanda-init` creates `graft.requests`, `graft.replies`, and the e2e topics `graft.requests.netcore`, `graft.replies.netcore`, `graft.requests.python`, and `graft.replies.python`.
+
+.NET callee against Redpanda. On Linux and macOS `name` is `libKafkaPlugin`. Callers use a `groupId` other than `graft-gateway`. Python callee topics use the `.python` suffix.
+
+```json
+{
+  "name": "KafkaPlugin",
+  "brokers": "localhost:19092",
+  "requestTopic": "graft.requests.netcore",
+  "replyTopic": "graft.replies.netcore",
+  "groupId": "graft-gateway",
+  "rpcTimeoutMs": 30000
+}
+```
+
+`Run-PluginPairs.ps1 -Plugin redpanda` was not run. Redpanda has no second `ctest`; `KAFKA_LIVE` still covers librdkafka and was not set for this work. The release job stays `kafka`. Linux, macOS, and Windows binaries were not rebuilt here.
+
+## E2E topics
+
+`Run-PluginPairs.ps1 -Plugin kafka` uses the broker-only compose file `communication-plugin-samples/e2e/kafka/docker-compose.yml` (`apache/kafka:3.8.1` on `localhost:9092`). The sample compose stays on the shared topics `graft.requests` and `graft.replies`. The harness creates four topics so the two `gg` processes do not share a request topic:
+
+- .NET callee: `graft.requests.netcore` / `graft.replies.netcore`, gateway `groupId` `graft-gateway`
+- Python callee: `graft.requests.python` / `graft.replies.python`, gateway `groupId` `graft-gateway`
+
+`Run-PluginPairs.ps1 -Plugin redpanda` loads the local `KafkaPlugin` (or `libKafkaPlugin`) and starts `communication-plugin-samples/e2e/redpanda/docker-compose.yml`, which includes `communication-plugin-samples/kafka/docker-compose.redpanda.yml`. The broker on the host is `localhost:19092`. The four callee topics above are the same, and `redpanda-init` also creates `graft.requests` and `graft.replies`. Pairs are .NET to .NET, Java to .NET, and Node to Python. Caller group ids are `graft-client-dotnet`, `graft-client-java`, and `graft-client-node`.
+
+Callers use the same `requestTopic` as their callee and their own `groupId`: `graft-client-dotnet`, `graft-client-java`, `graft-client-node`.
 
 ## Gateway
 

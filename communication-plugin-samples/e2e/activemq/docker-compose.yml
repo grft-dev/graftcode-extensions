@@ -1,0 +1,17 @@
+name: graftcode-e2e-activemq
+
+services:
+  activemq:
+    image: apache/activemq-artemis:2.37.0
+    container_name: graftcode-e2e-activemq
+    ports:
+      - "61613:61613"
+    environment:
+      ARTEMIS_USER: admin
+      ARTEMIS_PASSWORD: admin
+    healthcheck:
+      test: ["CMD-SHELL", "/var/lib/artemis-instance/bin/artemis check node --user admin --password admin --silent"]
+      interval: 5s
+      timeout: 15s
+      retries: 30
+      start_period: 40s

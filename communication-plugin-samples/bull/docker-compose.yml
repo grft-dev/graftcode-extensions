@@ -1,0 +1,35 @@
+name: graftcode-bull
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: graftcode-bull-redis
+    command: ["redis-server", "--protected-mode", "no"]
+    ports:
+      - "6379:6379"
+
+  server:
+    container_name: graftcode-bull-server
+    image: graftcode-bull-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: bull
+    depends_on:
+      - redis
+    ports:
+      - "10311:10301"
+      - "10411:10401"
+
+  server-2:
+    container_name: graftcode-bull-server-2
+    image: graftcode-bull-server
+    depends_on:
+      - redis
+
+  server-3:
+    container_name: graftcode-bull-server-3
+    image: graftcode-bull-server
+    depends_on:
+      - redis

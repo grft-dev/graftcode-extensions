@@ -1,0 +1,10 @@
+{
+  "name": "plugin-pair-caller",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hypertube-nodejs-sdk": "3.2.1",
+    "hypertube-binaries": "3.2.1"
+  }
+}

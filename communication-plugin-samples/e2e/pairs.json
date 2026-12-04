@@ -1,0 +1,323 @@
+{
+  "expected": 3,
+  "arguments": [1, 2],
+  "netcore": {
+    "initializeRc": "graft.nuget.netapp",
+    "type": "netapp.Calculator",
+    "method": "Add",
+    "invocation": "instance",
+    "module": "netapp.dll"
+  },
+  "python": {
+    "module": "calculator",
+    "initializeRc": "graft.pypi.calculator",
+    "type": "calculator.Calculator",
+    "method": "add",
+    "invocation": "static"
+  },
+  "plugins": {
+    "activemq": {
+      "pluginDir": "communication-plugins/activemq",
+      "pluginStem": "ActivemqPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 61613,
+        "user": "admin",
+        "password": "admin"
+      },
+      "callees": {
+        "netcore": {
+          "queue": "graft.requests.netcore"
+        },
+        "python": {
+          "queue": "graft.requests.python"
+        }
+      }
+    },
+    "beanstalk": {
+      "pluginDir": "communication-plugins/beanstalk",
+      "pluginStem": "BeanstalkPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 11300
+      },
+      "callees": {
+        "netcore": {
+          "tube": "graft.requests.netcore"
+        },
+        "python": {
+          "tube": "graft.requests.python"
+        }
+      }
+    },
+    "kafka": {
+      "pluginDir": "communication-plugins/kafka",
+      "pluginStem": "KafkaPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "brokers": "localhost:9092",
+        "host": "127.0.0.1",
+        "port": 9092,
+        "groupId": "graft-gateway"
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "graft.requests.netcore",
+          "replyTopic": "graft.replies.netcore"
+        },
+        "python": {
+          "requestTopic": "graft.requests.python",
+          "replyTopic": "graft.replies.python"
+        }
+      },
+      "callerGroupIds": {
+        "dotnet": "graft-client-dotnet",
+        "java": "graft-client-java",
+        "node": "graft-client-node"
+      }
+    },
+    "redpanda": {
+      "pluginDir": "communication-plugins/kafka",
+      "pluginStem": "KafkaPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "brokers": "localhost:19092",
+        "host": "127.0.0.1",
+        "port": 19092,
+        "groupId": "graft-gateway"
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "graft.requests.netcore",
+          "replyTopic": "graft.replies.netcore"
+        },
+        "python": {
+          "requestTopic": "graft.requests.python",
+          "replyTopic": "graft.replies.python"
+        }
+      },
+      "callerGroupIds": {
+        "dotnet": "graft-client-dotnet",
+        "java": "graft-client-java",
+        "node": "graft-client-node"
+      }
+    },
+    "bull": {
+      "pluginDir": "communication-plugins/bull",
+      "pluginStem": "BullPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 6379
+      },
+      "callees": {
+        "netcore": {
+          "requestQueue": "graft.requests.netcore"
+        },
+        "python": {
+          "requestQueue": "graft.requests.python"
+        }
+      }
+    },
+    "crossbar": {
+      "pluginDir": "communication-plugins/crossbar",
+      "pluginStem": "CrossbarPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "localhost",
+        "port": 18080,
+        "realm": "realm1",
+        "path": "/ws"
+      },
+      "callees": {
+        "netcore": {
+          "procedure": "graft.invoke.netcore"
+        },
+        "python": {
+          "procedure": "graft.invoke.python"
+        }
+      }
+    },
+    "malamute": {
+      "pluginDir": "communication-plugins/malamute",
+      "pluginStem": "MalamutePlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 9999
+      },
+      "callees": {
+        "netcore": {
+          "service": "graft.netcore"
+        },
+        "python": {
+          "service": "graft.python"
+        }
+      }
+    },
+    "nats": {
+      "pluginDir": "communication-plugins/nats",
+      "pluginStem": "NatsPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 4222
+      },
+      "callees": {
+        "netcore": {
+          "subject": "graft.requests.netcore"
+        },
+        "python": {
+          "subject": "graft.requests.python"
+        }
+      }
+    },
+    "nsq": {
+      "pluginDir": "communication-plugins/nsq",
+      "pluginStem": "NsqPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 4150
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "graft_requests_netcore"
+        },
+        "python": {
+          "requestTopic": "graft_requests_python"
+        }
+      }
+    },
+    "mosquitto": {
+      "pluginDir": "communication-plugins/mosquitto",
+      "pluginStem": "MosquittoPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1",
+        "port": 1883
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "graft/requests/netcore",
+          "replyTopic": "graft/replies/netcore"
+        },
+        "python": {
+          "requestTopic": "graft/requests/python",
+          "replyTopic": "graft/replies/python"
+        }
+      }
+    },
+    "pulsar": {
+      "pluginDir": "communication-plugins/pulsar",
+      "pluginStem": "PulsarPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "serviceUrl": "pulsar://127.0.0.1:6650",
+        "host": "127.0.0.1",
+        "port": 6650
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "persistent://public/default/graft-requests-netcore",
+          "replyTopic": "persistent://public/default/graft-replies-netcore"
+        },
+        "python": {
+          "requestTopic": "persistent://public/default/graft-requests-python",
+          "replyTopic": "persistent://public/default/graft-replies-python"
+        }
+      }
+    },
+    "rabbitmq": {
+      "pluginDir": "communication-plugins/rabbitmq",
+      "pluginStem": "RabbitmqPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "localhost",
+        "port": 5672,
+        "user": "guest",
+        "password": "guest",
+        "vhost": "/"
+      },
+      "callees": {
+        "netcore": {
+          "queue": "graft.requests.netcore"
+        },
+        "python": {
+          "queue": "graft.requests.python"
+        }
+      }
+    },
+    "zeromq": {
+      "pluginDir": "communication-plugins/zeromq",
+      "pluginStem": "ZeromqPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1"
+      },
+      "callees": {
+        "netcore": {
+          "port": 5555
+        },
+        "python": {
+          "port": 5556
+        }
+      }
+    },
+    "rocketmq": {
+      "pluginDir": "communication-plugins/rocketmq",
+      "pluginStem": "RocketmqPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "endpoint": "127.0.0.1:8081"
+      },
+      "callees": {
+        "netcore": {
+          "requestTopic": "graft-requests-netcore",
+          "replyTopic": "graft-replies-netcore"
+        },
+        "python": {
+          "requestTopic": "graft-requests-python",
+          "replyTopic": "graft-replies-python"
+        }
+      }
+    },
+    "wire": {
+      "pluginDir": "communication-plugins/wire",
+      "pluginStem": "WirePlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "host": "127.0.0.1"
+      },
+      "callees": {
+        "netcore": {
+          "port": 5560
+        },
+        "python": {
+          "port": 5561
+        }
+      }
+    },
+    "aeron": {
+      "pluginDir": "communication-plugins/aeron",
+      "pluginStem": "AeronPlugin",
+      "rpcTimeoutMs": 30000,
+      "plugin": {
+        "endpoint": "127.0.0.1:40123",
+        "replyEndpoint": "127.0.0.1:40124"
+      },
+      "callees": {
+        "netcore": {
+          "endpoint": "127.0.0.1:40123",
+          "replyEndpoint": "127.0.0.1:40124"
+        },
+        "python": {
+          "endpoint": "127.0.0.1:40125",
+          "replyEndpoint": "127.0.0.1:40126"
+        }
+      }
+    }
+  }
+}

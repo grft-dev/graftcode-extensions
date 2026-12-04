@@ -1,0 +1,7 @@
+{
+  "name": "AeronPlugin",
+  "endpoint": "0.0.0.0:40123",
+  "requestStream": 1001,
+  "replyStream": 1002,
+  "rpcTimeoutMs": 30000
+}

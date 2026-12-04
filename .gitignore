@@ -1,6 +1,9 @@
 .vs
 .idea
-.cursor
+# Local Cursor state stays ignored. Project skills are tracked.
+.cursor/*
+!.cursor/skills/
+!.cursor/skills/**
 
 out/
 build/
@@ -16,3 +19,14 @@ node_modules/
 vendor/
 .bundle/
 *.tgz
+
+# Crossbar writes a node keypair and pid into the mounted directory at start.
+**/.crossbar/key.priv
+**/.crossbar/key.pub
+**/.crossbar/node.pid
+**/crossbar-config/key.priv
+**/crossbar-config/key.pub
+**/crossbar-config/node.pid
+
+# CTest scratch from local runs.
+**/Testing/Temporary/

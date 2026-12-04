@@ -1,0 +1,13 @@
+# Broker only. Save as communication-plugin-samples/e2e/<id>/docker-compose.yml.
+# Replace <id>, <brokerImage>, and <brokerPort>. Run-PluginPairs.ps1 starts the gateways.
+# A bind channel has no broker; do not add this file. The harness starts the gateway,
+# which binds <bindPort>.
+
+name: graftcode-e2e-<id>
+
+services:
+  broker:
+    image: <brokerImage>
+    container_name: graftcode-e2e-<id>
+    ports:
+      - "<brokerPort>:<brokerPort>"

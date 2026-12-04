@@ -1,0 +1,7 @@
+{
+  "name": "MalamutePlugin",
+  "host": "malamute",
+  "port": 9999,
+  "service": "graft",
+  "rpcTimeoutMs": 30000
+}

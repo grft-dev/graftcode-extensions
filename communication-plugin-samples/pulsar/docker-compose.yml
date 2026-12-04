@@ -1,0 +1,59 @@
+name: graftcode-pulsar
+
+services:
+  pulsar:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: graftcode-pulsar
+    command: bin/pulsar standalone
+    ports:
+      - "6650:6650"
+      - "18081:8080"
+    environment:
+      PULSAR_MEM: "-Xms512m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "bin/pulsar-admin brokers healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+  pulsar-init:
+    image: apachepulsar/pulsar:3.3.0
+    depends_on:
+      pulsar:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-requests
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-replies
+
+  server:
+    container_name: graftcode-pulsar-server
+    image: graftcode-pulsar-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: pulsar
+    depends_on:
+      pulsar-init:
+        condition: service_completed_successfully
+    ports:
+      - "10314:10301"
+      - "10414:10401"
+
+  server-2:
+    container_name: graftcode-pulsar-server-2
+    image: graftcode-pulsar-server
+    depends_on:
+      pulsar-init:
+        condition: service_completed_successfully
+
+  server-3:
+    container_name: graftcode-pulsar-server-3
+    image: graftcode-pulsar-server
+    depends_on:
+      pulsar-init:
+        condition: service_completed_successfully

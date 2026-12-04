@@ -1,0 +1,7 @@
+{
+  "name": "BeanstalkPlugin",
+  "host": "beanstalkd",
+  "port": 11300,
+  "tube": "graft.requests",
+  "rpcTimeoutMs": 30000
+}

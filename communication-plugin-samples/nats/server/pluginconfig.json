@@ -1,0 +1,7 @@
+{
+  "name": "NatsPlugin",
+  "host": "nats",
+  "port": 4222,
+  "subject": "graft.requests",
+  "rpcTimeoutMs": 30000
+}

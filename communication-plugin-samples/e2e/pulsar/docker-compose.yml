@@ -1,0 +1,31 @@
+name: graftcode-e2e-pulsar
+
+services:
+  pulsar:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: graftcode-e2e-pulsar
+    command: bin/pulsar standalone
+    ports:
+      - "6650:6650"
+    environment:
+      PULSAR_MEM: "-Xms512m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "bin/pulsar-admin brokers healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+  pulsar-init:
+    image: apachepulsar/pulsar:3.3.0
+    depends_on:
+      pulsar:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-requests-netcore
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-replies-netcore
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-requests-python
+        bin/pulsar-admin --admin-url http://pulsar:8080 topics create persistent://public/default/graft-replies-python

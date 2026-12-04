@@ -1,0 +1,7 @@
+{
+  "name": "PulsarPlugin",
+  "serviceUrl": "pulsar://pulsar:6650",
+  "requestTopic": "persistent://public/default/graft-requests",
+  "replyTopic": "persistent://public/default/graft-replies",
+  "rpcTimeoutMs": 30000
+}

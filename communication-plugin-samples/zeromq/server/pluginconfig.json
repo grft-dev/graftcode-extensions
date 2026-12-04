@@ -1,0 +1,6 @@
+{
+  "name": "ZeromqPlugin",
+  "host": "localhost",
+  "port": 5555,
+  "rpcTimeoutMs": 30000
+}

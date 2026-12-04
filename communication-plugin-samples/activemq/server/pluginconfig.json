@@ -1,0 +1,9 @@
+{
+  "name": "ActivemqPlugin",
+  "host": "activemq",
+  "port": 61613,
+  "queue": "graft.requests",
+  "user": "admin",
+  "password": "admin",
+  "rpcTimeoutMs": 30000
+}

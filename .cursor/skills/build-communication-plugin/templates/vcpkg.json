@@ -1,0 +1,9 @@
+{
+  "name": "graftcode-<id>-plugin",
+  "version": "1.0.0",
+  "description": "Static libraries for the <Stem> plugin on Windows (/MT).",
+  "builtin-baseline": "<vcpkg-commit>",
+  "dependencies": [
+    "<port>"
+  ]
+}

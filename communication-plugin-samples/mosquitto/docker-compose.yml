@@ -1,0 +1,36 @@
+name: graftcode-mosquitto
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: graftcode-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  server:
+    container_name: graftcode-mosquitto-server
+    image: graftcode-mosquitto-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: mosquitto
+    depends_on:
+      - mosquitto
+    ports:
+      - "10308:10301"
+      - "10408:10401"
+
+  server-2:
+    container_name: graftcode-mosquitto-server-2
+    image: graftcode-mosquitto-server
+    depends_on:
+      - mosquitto
+
+  server-3:
+    container_name: graftcode-mosquitto-server-3
+    image: graftcode-mosquitto-server
+    depends_on:
+      - mosquitto

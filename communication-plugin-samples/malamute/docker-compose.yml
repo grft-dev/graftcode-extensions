@@ -1,0 +1,37 @@
+name: graftcode-malamute
+
+services:
+  malamute:
+    image: graftcode-malamute
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: graftcode-malamute
+    ports:
+      - "9999:9999"
+
+  server:
+    container_name: graftcode-malamute-server
+    image: graftcode-malamute-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: malamute
+    depends_on:
+      - malamute
+    ports:
+      - "10317:10301"
+      - "10417:10401"
+
+  server-2:
+    container_name: graftcode-malamute-server-2
+    image: graftcode-malamute-server
+    depends_on:
+      - malamute
+
+  server-3:
+    container_name: graftcode-malamute-server-3
+    image: graftcode-malamute-server
+    depends_on:
+      - malamute

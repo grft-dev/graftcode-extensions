@@ -1,0 +1,34 @@
+name: graftcode-beanstalk
+
+services:
+  beanstalkd:
+    image: schickling/beanstalkd
+    container_name: graftcode-beanstalkd
+    ports:
+      - "11300:11300"
+
+  server:
+    container_name: graftcode-beanstalk-server
+    image: graftcode-beanstalk-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      args:
+        PLUGIN_NAME: beanstalk
+    depends_on:
+      - beanstalkd
+    ports:
+      - "10310:10301"
+      - "10410:10401"
+
+  server-2:
+    container_name: graftcode-beanstalk-server-2
+    image: graftcode-beanstalk-server
+    depends_on:
+      - beanstalkd
+
+  server-3:
+    container_name: graftcode-beanstalk-server-3
+    image: graftcode-beanstalk-server
+    depends_on:
+      - beanstalkd

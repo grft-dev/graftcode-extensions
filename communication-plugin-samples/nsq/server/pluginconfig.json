@@ -1,0 +1,7 @@
+{
+  "name": "NsqPlugin",
+  "host": "nsqd",
+  "port": 4150,
+  "requestTopic": "graft_requests",
+  "rpcTimeoutMs": 30000
+}
