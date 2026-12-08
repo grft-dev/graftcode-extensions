@@ -35,7 +35,10 @@
  * createSession request (amount/currency come from quote in "offer" mode or from the merchant module in "sdk" mode):
  *   {"sessionRef":"<challengeId>","quoteId":"q_..","merchantId":"..","tool":"..","amount":"50.00",
  *    "currency":"PLN","description":"..","reference":"haircut","pricingMode":"offer",
- *    "expiresAt":"2026-11-23T13:00:00Z","metadata":{"k":"v"}}
+ *    "expiresAt":"2026-11-23T13:00:00Z","metadata":{"k":"v"},"providerData":{"customer":{"email":"payer@example.com"}}}
+ *   "providerData" is optional (ABI v2 stays valid; plugins that do not know it ignore it). In "sdk" mode it is the
+ *   "providerData" object that the merchant module returned with its quote, passed on unchanged; GG does not read it.
+ *   Zevio reads providerData.customer (email, firstName, lastName, language) from it.
  *   "pricingMode" is "offer" or "sdk". If it is omitted or empty, the plugin treats it as "offer".
  *   In "sdk" mode the plugin decides whether it can charge that amount. A provider that can only charge a
  *   predefined offer (Zevio: POST /payments/{qrId} has no amount field) maps "reference" to the offer and returns

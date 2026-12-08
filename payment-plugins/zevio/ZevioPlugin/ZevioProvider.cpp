@@ -18,6 +18,7 @@
 #include "PaymentProviderAbi.h"
 #include "HttpClient.h"
 #include "ZevioMoney.h"
+#include "ZevioCustomer.h"
 #include "ZevioProductPayment.h"
 
 #include <nlohmann/json.hpp>
@@ -220,11 +221,12 @@ struct PaymentProviderInstance {
 
 		json metadata = req.value("metadata", json::object());
 		metadata["challenge_id"] = req.value("sessionRef", "");
-		const json body{
-			{"customer", { {"email", customerEmail}, {"language", language} }},
+		json body{
 			{"activationLink", false},
 			{"metadata", metadata}
 		};
+		const json customer = ZevioCustomer::build(req, customerEmail, language);
+		if (!customer.is_null()) body["customer"] = customer;
 		const HttpResponse r = http->send("POST", "payments/" + urlEncode(qrId), body.dump());
 		if (r.status < 200 || r.status >= 300)
 			return errorResult("zevio_error", "POST /payments/" + qrId + " -> " + describe(r));
@@ -347,7 +349,7 @@ PAYMENT_PLUGIN_EXPORT char* PaymentProviderConfigSchema(void) {
 			{"environment", { {"enum", json::array({ "sandbox", "production" })}, {"default", "sandbox"} }},
 			{"apiUrl", { {"type", "string"}, {"description", "Override of the Zevio API base URL (required for production)"} }},
 			{"apiKey", { {"type", "string"}, {"description", "Zevio API key (Bearer). Pass as secretRef in GG config; never logged."}, {"writeOnly", true} }},
-			{"customerEmail", { {"type", "string"}, {"default", "poc-agent@example.com"} }},
+			{"customerEmail", { {"type", "string"}, {"description", "Optional fallback payer e-mail, used only when the quote carries none (providerData.customer.email). No default: without any e-mail Zevio asks the payer on its payment page"} }},
 			{"language", { {"enum", json::array({ "PL", "EN" })}, {"default", "PL"} }},
 			{"timeoutMs", { {"type", "integer"}, {"default", 30000} }},
 			{"productPayments", { {"type", "boolean"}, {"default", true},
@@ -379,7 +381,7 @@ PAYMENT_PLUGIN_EXPORT PaymentProviderInstance* CreatePaymentProvider(const char*
 		const std::string baseUrl = config.value("apiUrl", "").empty() ? std::string(kSandboxUrl) : config.value("apiUrl", "");
 		instance->http = std::make_unique<HttpClient>(baseUrl, config["apiKey"].get<std::string>(), config.value("timeoutMs", 30000));
 		instance->offers = config.value("offers", json::object());
-		instance->customerEmail = config.value("customerEmail", "poc-agent@example.com");
+		instance->customerEmail = config.value("customerEmail", "");
 		instance->language = config.value("language", "PL");
 		instance->productPayments = config.value("productPayments", true);
 		instance->productDefaults.customerEmail = instance->customerEmail;

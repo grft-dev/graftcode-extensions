@@ -15,7 +15,7 @@ namespace PaymentZevio {
 	public:
 		/** Plugin configuration used when the request does not carry its own values. */
 		struct Defaults {
-			std::string customerEmail;
+			std::string customerEmail; // plugin config; empty when the operator did not set one
 			std::string language;
 			std::string successUrl;
 			std::string cancelUrl;
