@@ -6,6 +6,7 @@ add_library(${target_name} SHARED
         "ZevioProvider.cpp"
         "ZevioMoney.cpp"
         "ZevioProductPayment.cpp"
+        "ZevioCustomer.cpp"
         "HttpClient.cpp"
 )
 
@@ -27,6 +28,21 @@ find_package(CURL REQUIRED)
 find_package(Threads REQUIRED)
 
 target_link_libraries(${target_name} PRIVATE nlohmann_json::nlohmann_json CURL::libcurl Threads::Threads)
+# Unit tests of the payer e-mail rules: cmake -DZEVIO_BUILD_TESTS=ON, then run payment_zevio_tests.
+option(ZEVIO_BUILD_TESTS "Build payment_zevio_tests" OFF)
+if(ZEVIO_BUILD_TESTS)
+	add_executable(payment_zevio_tests
+		"../Tests/ZevioCustomerTests.cpp"
+		"ZevioCustomer.cpp"
+		"ZevioProductPayment.cpp"
+		"ZevioMoney.cpp"
+	)
+	target_include_directories(payment_zevio_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+	target_link_libraries(payment_zevio_tests PRIVATE nlohmann_json::nlohmann_json)
+	enable_testing()
+	add_test(NAME payment_zevio_tests COMMAND payment_zevio_tests)
+endif()
+
 if(WIN32)
 	target_link_libraries(${target_name} PRIVATE winhttp urlmon ole32)
 endif()

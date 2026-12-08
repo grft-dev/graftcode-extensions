@@ -1,5 +1,6 @@
 #include "ZevioProductPayment.h"
 
+#include "ZevioCustomer.h"
 #include "ZevioMoney.h"
 
 #include <algorithm>
@@ -94,21 +95,8 @@ namespace PaymentZevio {
 		else body["taxRate"] = taxRate;
 		body["currency"] = currency;
 
-		const json noCustomer = json::object();
-		const json& customerIn = data.contains("customer") && data["customer"].is_object() ? data["customer"] : noCustomer;
-		std::string email = firstString(customerIn, { "email" });
-		if (email.empty()) email = firstString(data, { "customerEmail" });
-		if (email.empty()) email = defaults.customerEmail;
-		json customer = json::object();
-		customer["email"] = email;
-		for (const char* key : { "firstName", "lastName" }) {
-			const std::string value = firstString(customerIn, { key });
-			if (!value.empty()) customer[key] = value;
-		}
-		std::string language = firstString(customerIn, { "language" });
-		if (language.empty()) language = defaults.language;
-		if (!language.empty()) customer["language"] = lower(language);
-		body["customer"] = customer;
+		const json customer = ZevioCustomer::build(request, defaults.customerEmail, defaults.language);
+		if (!customer.is_null()) body["customer"] = customer;
 
 		body["expiresInMinutes"] = minutesUntil(request.value("expiresAt", ""), kFallbackExpiresMinutes);
 
