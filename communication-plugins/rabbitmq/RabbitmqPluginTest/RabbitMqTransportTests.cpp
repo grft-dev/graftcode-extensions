@@ -1,18 +1,32 @@
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 #include <gtest/gtest.h>
 
 #include "ITransport.h"
 #include "TransportPluginAbi.h"
 #include "RabbitMqClient.h"
+#include "RabbitMqServer.h"
 #include <map>
 #include <shared_mutex>
 #include <thread>
 #include <mutex>
 #include "TransportRabbitMq.h"
 
+#include <chrono>
 #include <cstdlib>
+#include <exception>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 extern "C" TransportPluginChannel* CreateTransport(
@@ -98,6 +112,172 @@ TEST(RabbitMqTransport, LiveRoundTrip) {
 			const_cast<byte*>(kSamplePayload.data()),
 			static_cast<int32_t>(kSamplePayload.size()));
 		EXPECT_EQ(actualResponse, kReadResponsePayload);
+	}
+}
+
+namespace {
+
+#ifdef _WIN32
+	using TestSocket = SOCKET;
+	constexpr TestSocket kInvalidTestSocket = INVALID_SOCKET;
+
+	void CloseTestSocket(TestSocket socket) {
+		if (socket != kInvalidTestSocket) {
+			closesocket(socket);
+		}
+	}
+#else
+	using TestSocket = int;
+	constexpr TestSocket kInvalidTestSocket = -1;
+
+	void CloseTestSocket(TestSocket socket) {
+		if (socket != kInvalidTestSocket) {
+			::close(socket);
+		}
+	}
+#endif
+
+	class SocketLibrary {
+	public:
+		SocketLibrary() {
+#ifdef _WIN32
+			WSADATA data{};
+			ready_ = WSAStartup(MAKEWORD(2, 2), &data) == 0;
+#else
+			ready_ = true;
+#endif
+		}
+
+		~SocketLibrary() {
+#ifdef _WIN32
+			if (ready_) {
+				WSACleanup();
+			}
+#endif
+		}
+
+		SocketLibrary(const SocketLibrary&) = delete;
+		SocketLibrary& operator=(const SocketLibrary&) = delete;
+
+		bool ready() const { return ready_; }
+
+	private:
+		bool ready_{ false };
+	};
+
+	bool WaitForAccept(TestSocket listenSocket, int timeoutMs) {
+		fd_set readSet;
+		FD_ZERO(&readSet);
+		FD_SET(listenSocket, &readSet);
+		timeval timeout{};
+		timeout.tv_sec = timeoutMs / 1000;
+		timeout.tv_usec = (timeoutMs % 1000) * 1000;
+#ifdef _WIN32
+		return ::select(0, &readSet, nullptr, nullptr, &timeout) > 0;
+#else
+		return ::select(listenSocket + 1, &readSet, nullptr, nullptr, &timeout) > 0;
+#endif
+	}
+
+	void ResetPeer(TestSocket socket) {
+		linger lin{};
+		lin.l_onoff = 1;
+		lin.l_linger = 0;
+#ifdef _WIN32
+		setsockopt(socket, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&lin), sizeof(lin));
+#else
+		setsockopt(socket, SOL_SOCKET, SO_LINGER, &lin, sizeof(lin));
+#endif
+		CloseTestSocket(socket);
+	}
+
+	bool IgnoreMessage(
+		const unsigned char*,
+		std::size_t,
+		GraftcodeGateway::IServer::WriteResponseFn,
+		void*) {
+		return true;
+	}
+
+}
+
+TEST(RabbitMqTransport, DisconnectRetriesWithoutLeavingStart) {
+	SocketLibrary sockets;
+	ASSERT_TRUE(sockets.ready());
+
+	const TestSocket listenSocket = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+	ASSERT_NE(listenSocket, kInvalidTestSocket);
+	struct ListenCloser {
+		TestSocket socket;
+		~ListenCloser() { CloseTestSocket(socket); }
+	} closeListen{ listenSocket };
+
+	sockaddr_in address{};
+	address.sin_family = AF_INET;
+	address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	address.sin_port = 0;
+	ASSERT_EQ(::bind(listenSocket, reinterpret_cast<sockaddr*>(&address), sizeof(address)), 0);
+	ASSERT_EQ(::listen(listenSocket, 8), 0);
+
+	sockaddr_in bound{};
+#ifdef _WIN32
+	int boundLength = sizeof(bound);
+#else
+	socklen_t boundLength = sizeof(bound);
+#endif
+	ASSERT_EQ(::getsockname(listenSocket, reinterpret_cast<sockaddr*>(&bound), &boundLength), 0);
+	const unsigned short port = ntohs(bound.sin_port);
+
+	const std::string config =
+		std::string(R"({"name":"RabbitmqPlugin","host":"127.0.0.1","port":)") +
+		std::to_string(port) +
+		R"(,"queue":"gg","user":"guest","password":"guest","vhost":"/","reconnect":true,"reconnectDelayMs":200})";
+
+	Graftcode::Plugins::Rabbitmq::RabbitMqServer server;
+	server.configure(config.c_str(), IgnoreMessage);
+
+	std::exception_ptr failure;
+	std::thread worker([&] {
+		try {
+			server.start();
+		}
+		catch (...) {
+			failure = std::current_exception();
+		}
+	});
+	struct StopWorker {
+		Graftcode::Plugins::Rabbitmq::RabbitMqServer& server;
+		std::thread& worker;
+		~StopWorker() {
+			server.stop();
+			if (worker.joinable()) {
+				worker.join();
+			}
+		}
+	} stopWorker{ server, worker };
+
+	ASSERT_TRUE(WaitForAccept(listenSocket, 5000)) << "consumer did not connect";
+	const TestSocket first = ::accept(listenSocket, nullptr, nullptr);
+	ASSERT_NE(first, kInvalidTestSocket);
+	ResetPeer(first);
+
+	ASSERT_TRUE(WaitForAccept(listenSocket, 5000)) << "consumer did not reconnect after the broker reset the socket";
+	const TestSocket second = ::accept(listenSocket, nullptr, nullptr);
+	ASSERT_NE(second, kInvalidTestSocket);
+	CloseTestSocket(second);
+
+	server.stop();
+	worker.join();
+	if (failure) {
+		try {
+			std::rethrow_exception(failure);
+		}
+		catch (const std::exception& error) {
+			FAIL() << error.what();
+		}
+		catch (...) {
+			FAIL() << "consumer thread exited with an unknown exception";
+		}
 	}
 }
 

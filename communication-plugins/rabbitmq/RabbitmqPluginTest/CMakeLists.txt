@@ -6,6 +6,7 @@ add_executable(RabbitMqPluginTests
 	"RabbitMqTransportTests.cpp"
 	"${CMAKE_SOURCE_DIR}/RabbitmqPlugin/TransportRabbitMq.cpp"
 	"${CMAKE_SOURCE_DIR}/RabbitmqPlugin/RabbitMqClient.cpp"
+	"${CMAKE_SOURCE_DIR}/RabbitmqPlugin/RabbitMqServer.cpp"
 )
 
 FetchContent_Declare(

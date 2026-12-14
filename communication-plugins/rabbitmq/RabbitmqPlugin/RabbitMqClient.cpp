@@ -147,7 +147,24 @@ namespace
 		std::atomic_bool connectionReady{ false };
 		std::atomic_bool connectionClosed{ false };
 		std::atomic_bool connectionError{ false };
+		std::mutex errorMutex;
+		std::string errorReason;
 	};
+
+	void NoteConnectionError(RuntimeState& state, const std::string& reason)
+	{
+		state.connectionError.store(true, std::memory_order_release);
+		std::lock_guard<std::mutex> lock(state.errorMutex);
+		if (state.errorReason.empty()) {
+			state.errorReason = reason;
+		}
+	}
+
+	std::string ConnectionError(RuntimeState& state)
+	{
+		std::lock_guard<std::mutex> lock(state.errorMutex);
+		return state.errorReason.empty() ? std::string("RabbitMQ: connection lost") : state.errorReason;
+	}
 
 	class SocketConnectionHandler final : public AMQP::ConnectionHandler
 	{
@@ -173,7 +190,7 @@ namespace
 				const ssize_t sent = ::send(socket_, buffer + sentTotal, size - sentTotal, 0);
 #endif
 				if (sent <= 0) {
-					state_.connectionError.store(true, std::memory_order_release);
+					NoteConnectionError(state_, "RabbitMQ: socket send failed");
 					return;
 				}
 				sentTotal += static_cast<size_t>(sent);
@@ -189,8 +206,9 @@ namespace
 		void onError(AMQP::Connection* connection, const char* message) override
 		{
 			(void)connection;
-			(void)message;
-			state_.connectionError.store(true, std::memory_order_release);
+			NoteConnectionError(
+				state_,
+				std::string("RabbitMQ: ") + (message != nullptr ? message : "connection lost"));
 		}
 
 		void onClosed(AMQP::Connection* connection) override
@@ -506,7 +524,7 @@ private:
 		while (!stopping_.load(std::memory_order_acquire) && !broken_.load(std::memory_order_acquire)) {
 			if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
 				runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
-				Disconnect("RabbitMQ: connection lost");
+				Disconnect(ConnectionError(runtimeState_));
 				return;
 			}
 
@@ -541,15 +559,35 @@ private:
 				receiveBuffer.begin(),
 				receiveBuffer.begin() + static_cast<std::ptrdiff_t>(bytesRead));
 
-			std::lock_guard<std::mutex> lock(amqpMutex_);
-			while (!pendingBytes.empty()) {
-				const std::uint64_t parsed = connection_->parse(pendingBytes.data(), pendingBytes.size());
-				if (parsed == 0 || parsed > pendingBytes.size()) {
-					break;
+			try {
+				std::lock_guard<std::mutex> lock(amqpMutex_);
+				while (!pendingBytes.empty()) {
+					const std::uint64_t parsed = connection_->parse(pendingBytes.data(), pendingBytes.size());
+					if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
+						runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
+						break;
+					}
+					if (parsed == 0 || parsed > pendingBytes.size()) {
+						break;
+					}
+					pendingBytes.erase(
+						pendingBytes.begin(),
+						pendingBytes.begin() + static_cast<std::ptrdiff_t>(parsed));
 				}
-				pendingBytes.erase(
-					pendingBytes.begin(),
-					pendingBytes.begin() + static_cast<std::ptrdiff_t>(parsed));
+			}
+			catch (const std::exception& ex) {
+				Disconnect(std::string("RabbitMQ: ") + ex.what());
+				return;
+			}
+			catch (...) {
+				Disconnect("RabbitMQ: connection lost");
+				return;
+			}
+
+			if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
+				runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
+				Disconnect(ConnectionError(runtimeState_));
+				return;
 			}
 		}
 	}

@@ -136,3 +136,5 @@ On Windows, `PATH` must include the folder that holds `RabbitmqPlugin.dll`. On L
 | `password` | no | AMQP password. |
 | `vhost` | no | Virtual host. Empty means `/`. |
 | `rpcTimeoutMs` | no | Client wait for a matching reply. Default `30000`. |
+| `reconnect` | no | After the broker drops the connection, the consumer connects again. Default `true`. `false` logs the reason once and returns from the consumer. |
+| `reconnectDelayMs` | no | Milliseconds to wait before the next connection attempt. Default `2000`. |

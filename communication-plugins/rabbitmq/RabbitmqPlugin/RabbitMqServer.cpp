@@ -55,6 +55,8 @@ namespace {
 		std::string password{ "" };
 		std::string vhost{ "" };
 		std::uint32_t rpcTimeoutMs{ 0 };
+		bool reconnect{ true };
+		std::uint32_t reconnectDelayMs{ 2000 };
 	};
 
 	RabbitMqServerConfig g_serverConfig;
@@ -91,6 +93,26 @@ namespace {
 
 	bool shouldStop() {
 		return g_stopRequested.load(std::memory_order_acquire);
+	}
+
+	void sleepUnlessStopped(std::uint32_t delayMs) {
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(delayMs);
+		while (!shouldStop() && std::chrono::steady_clock::now() < deadline) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+	}
+
+	bool waitForReconnectOrStop(const RabbitMqServerConfig& config, const std::string& reason) {
+		if (shouldStop()) {
+			return false;
+		}
+		if (!config.reconnect) {
+			logWarn(reason + ". Reconnect is disabled; stopping.");
+			return false;
+		}
+		logWarn(reason + ", retrying in " + std::to_string(config.reconnectDelayMs) + " ms");
+		sleepUnlessStopped(config.reconnectDelayMs);
+		return !shouldStop();
 	}
 
 	void setActiveSocket(SocketHandle socket) {
@@ -236,6 +258,26 @@ namespace {
 			config.rpcTimeoutMs = static_cast<std::uint32_t>(parsedTimeout);
 		}
 
+		const auto reconnectIt = parsed.find("reconnect");
+		if (reconnectIt != parsed.end()) {
+			if (!reconnectIt->is_boolean()) {
+				throw std::runtime_error("RabbitMQ consumer: invalid reconnect in configuration");
+			}
+			config.reconnect = reconnectIt->get<bool>();
+		}
+
+		const auto delayIt = parsed.find("reconnectDelayMs");
+		if (delayIt != parsed.end()) {
+			if (!delayIt->is_number_integer()) {
+				throw std::runtime_error("RabbitMQ consumer: invalid reconnectDelayMs in configuration");
+			}
+			const auto parsedDelay = delayIt->get<int64_t>();
+			if (parsedDelay <= 0 || parsedDelay > std::numeric_limits<std::uint32_t>::max()) {
+				throw std::runtime_error("RabbitMQ consumer: invalid reconnectDelayMs in configuration");
+			}
+			config.reconnectDelayMs = static_cast<std::uint32_t>(parsedDelay);
+		}
+
 		if (config.queue.empty()) {
 			throw std::runtime_error("RabbitMQ consumer: missing required field 'queue'");
 		}
@@ -363,7 +405,15 @@ namespace {
 		std::atomic_bool connectionReady{ false };
 		std::atomic_bool connectionClosed{ false };
 		std::atomic_bool connectionError{ false };
+		std::string errorReason;
 	};
+
+	void noteConnectionError(ConsumerRuntimeState& state, const std::string& reason) {
+		state.connectionError.store(true, std::memory_order_release);
+		if (state.errorReason.empty()) {
+			state.errorReason = reason;
+		}
+	}
 
 	class SocketConnectionHandler final : public AMQP::ConnectionHandler {
 	public:
@@ -384,8 +434,7 @@ namespace {
 				const ssize_t sent = ::send(socket_, buffer + sentTotal, size - sentTotal, 0);
 #endif
 				if (sent <= 0) {
-					state_.connectionError.store(true, std::memory_order_release);
-					throw std::runtime_error(lastSocketErrorMessage("RabbitMQ consumer: socket send failed"));
+					noteConnectionError(state_, lastSocketErrorMessage("RabbitMQ consumer: socket send failed"));
 					return;
 				}
 				sentTotal += static_cast<size_t>(sent);
@@ -400,8 +449,8 @@ namespace {
 
 		void onError(AMQP::Connection* connection, const char* message) override {
 			(void)connection;
-			state_.connectionError.store(true, std::memory_order_release);
-			throw std::runtime_error(
+			noteConnectionError(
+				state_,
 				std::string("RabbitMQ consumer AMQP error: ") + (message ? message : "unknown"));
 		}
 
@@ -449,13 +498,17 @@ void RabbitMqServer::start() {
 			try {
 				socket = connectSocketToBroker(config);
 				if (socket == kInvalidSocket) {
-					if (!shouldStop()) std::this_thread::sleep_for(std::chrono::seconds(2));
+					if (!waitForReconnectOrStop(config, "RabbitMQ consumer: failed to connect socket to broker")) {
+						break;
+					}
 					continue;
 				}
 
 				setActiveSocket(socket);
 				logInfo("RabbitMQ consumer TCP connection established");
 
+				std::string disconnectReason = "RabbitMQ consumer disconnected";
+				{
 				ConsumerRuntimeState runtimeState{};
 				SocketConnectionHandler handler(socket, runtimeState);
 				AMQP::Connection connection(
@@ -465,8 +518,8 @@ void RabbitMqServer::start() {
 				AMQP::Channel channel(&connection);
 
 				channel.onError([&](const char* errorMessage) {
-					runtimeState.connectionError.store(true, std::memory_order_release);
-					throw std::runtime_error(
+					noteConnectionError(
+						runtimeState,
 						std::string("RabbitMQ consumer channel error: ") + (errorMessage ? errorMessage : "unknown"));
 					});
 
@@ -476,8 +529,8 @@ void RabbitMqServer::start() {
 					logInfo("RabbitMQ consumer started with tag: " + consumerTag);
 					});
 				consumer.onError([&](const char* errorMessage) {
-					runtimeState.connectionError.store(true, std::memory_order_release);
-					throw std::runtime_error(
+					noteConnectionError(
+						runtimeState,
 						std::string("RabbitMQ consumer setup failed: ") + (errorMessage ? errorMessage : "unknown"));
 					});
 				consumer.onReceived([&](const AMQP::Message& message, uint64_t deliveryTag, bool /*redelivered*/) {
@@ -535,12 +588,25 @@ void RabbitMqServer::start() {
 						channel.ack(deliveryTag);
 					}
 					catch (const std::exception& ex) {
-						throw std::runtime_error(std::string("RabbitMQ consumer: processing failed: ") + ex.what());
-						channel.reject(deliveryTag);
+						logWarn(std::string("RabbitMQ consumer: processing failed: ") + ex.what());
+						try {
+							channel.reject(deliveryTag);
+						}
+						catch (const std::exception& rejectError) {
+							noteConnectionError(runtimeState, rejectError.what());
+						}
+						catch (...) {
+							noteConnectionError(runtimeState, "RabbitMQ consumer: reject failed");
+						}
 					}
 					catch (...) {
-						throw std::runtime_error("RabbitMQ consumer: processing failed with unknown error");
-						channel.reject(deliveryTag);
+						logWarn("RabbitMQ consumer: processing failed with unknown error");
+						try {
+							channel.reject(deliveryTag);
+						}
+						catch (...) {
+							noteConnectionError(runtimeState, "RabbitMQ consumer: reject failed");
+						}
 					}
 					});
 
@@ -557,9 +623,8 @@ void RabbitMqServer::start() {
 					}
 					if (waitStatus == WaitStatus::Error) {
 						if (!shouldStop()) {
-							throw std::runtime_error(lastSocketErrorMessage("RabbitMQ consumer: select failed"));
+							noteConnectionError(runtimeState, lastSocketErrorMessage("RabbitMQ consumer: select failed"));
 						}
-						runtimeState.connectionError.store(true, std::memory_order_release);
 						break;
 					}
 
@@ -571,6 +636,9 @@ void RabbitMqServer::start() {
 
 					if (bytesRead == 0) {
 						runtimeState.connectionClosed.store(true, std::memory_order_release);
+						if (runtimeState.errorReason.empty()) {
+							runtimeState.errorReason = "RabbitMQ consumer: connection closed by broker";
+						}
 						break;
 					}
 					if (bytesRead < 0) {
@@ -578,9 +646,8 @@ void RabbitMqServer::start() {
 							continue;
 						}
 						if (!shouldStop()) {
-							throw std::runtime_error(lastSocketErrorMessage("RabbitMQ consumer: recv failed"));
+							noteConnectionError(runtimeState, lastSocketErrorMessage("RabbitMQ consumer: recv failed"));
 						}
-						runtimeState.connectionError.store(true, std::memory_order_release);
 						break;
 					}
 
@@ -590,8 +657,21 @@ void RabbitMqServer::start() {
 						receiveBuffer.begin(),
 						receiveBuffer.begin() + static_cast<std::ptrdiff_t>(chunkSize));
 
-					while (!pendingBytes.empty()) {
-						const uint64_t parsed = connection.parse(pendingBytes.data(), pendingBytes.size());
+					while (!pendingBytes.empty() &&
+						!runtimeState.connectionClosed.load(std::memory_order_acquire) &&
+						!runtimeState.connectionError.load(std::memory_order_acquire)) {
+						std::uint64_t parsed = 0;
+						try {
+							parsed = connection.parse(pendingBytes.data(), pendingBytes.size());
+						}
+						catch (const std::exception& ex) {
+							noteConnectionError(runtimeState, std::string("RabbitMQ consumer: ") + ex.what());
+							break;
+						}
+						catch (...) {
+							noteConnectionError(runtimeState, "RabbitMQ consumer: unknown AMQP parse error");
+							break;
+						}
 						if (parsed == 0 || parsed > pendingBytes.size()) {
 							break;
 						}
@@ -601,26 +681,27 @@ void RabbitMqServer::start() {
 					}
 				}
 
-				if (runtimeState.connectionError.load(std::memory_order_acquire)) {
-					connection.fail("RabbitMQ consumer connection failure");
+				if (!runtimeState.errorReason.empty()) {
+					disconnectReason = runtimeState.errorReason;
+				}
 				}
 
 				clearActiveSocket(socket);
 				closeSocket(socket);
+				socket = kInvalidSocket;
 
-				if (!shouldStop()) {
-					logWarn("RabbitMQ consumer disconnected, retrying in 2 seconds");
-					std::this_thread::sleep_for(std::chrono::seconds(2));
+				if (!waitForReconnectOrStop(config, disconnectReason)) {
+					break;
 				}
 			}
 			catch (const std::exception& ex) {
 				if (socket != kInvalidSocket) {
 					clearActiveSocket(socket);
 					closeSocket(socket);
+					socket = kInvalidSocket;
 				}
-				if (!shouldStop()) {
-					logWarn(std::string("RabbitMQ consumer error: ") + ex.what() + ", retrying in 2 seconds");
-					std::this_thread::sleep_for(std::chrono::seconds(2));
+				if (!waitForReconnectOrStop(config, std::string("RabbitMQ consumer error: ") + ex.what())) {
+					break;
 				}
 			}
 		}
