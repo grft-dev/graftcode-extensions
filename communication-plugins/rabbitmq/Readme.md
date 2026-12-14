@@ -12,7 +12,7 @@ Request/reply uses AMQP properties:
 - The gateway publishes the response to `reply-to` and echoes `correlation-id`.
 - Each client has its own reply queue. Clients do not share one.
 
-The request queue must already exist. The client creates the reply queue; do not create one. There is no one-way mode. A request without `reply-to` is acknowledged and no response is published. Service Bus can share one session-enabled reply queue and has an explicit one-way topic mode. RabbitMQ does not. `user` is required. Set `port` to `5672` for the Docker image below; an omitted port is `0` and does not connect. An empty `vhost` means `/`. `rpcTimeoutMs` defaults to `30000` on the client.
+The request queue must already exist. The client creates the reply queue; do not create one. A request without `reply-to` is acknowledged and no response is published. Set `oneWay` to `true` on both sides to publish without waiting for a reply. `user` is required. Set `port` to `5672` for the Docker image below; an omitted port is `0` and does not connect. An empty `vhost` means `/`. `rpcTimeoutMs` defaults to `30000` on the client.
 
 ## Build
 
@@ -72,6 +72,23 @@ docker exec -it graftcode-rabbitmq rabbitmqadmin declare queue name=myqueue dura
 ```
 
 Open `http://localhost:81/GV` to install the generated package, or call the Gateway from .NET or Java with the Hypertube SDK (see [Client configuration](#client-configuration)).
+
+## One-way calls
+
+Set `"oneWay": true` on both sides. The client omits `reply-to` and does not wait. The gateway processes the request and acks it without publishing a reply. A reply queue is not required.
+
+```json
+{
+  "name": "RabbitmqPlugin",
+  "host": "localhost",
+  "port": 5672,
+  "queue": "myqueue",
+  "user": "guest",
+  "password": "guest",
+  "vhost": "/",
+  "oneWay": true
+}
+```
 
 ## Client configuration
 
@@ -135,6 +152,7 @@ On Windows, `PATH` must include the folder that holds `RabbitmqPlugin.dll`. On L
 | `user` | yes | AMQP username. |
 | `password` | no | AMQP password. |
 | `vhost` | no | Virtual host. Empty means `/`. |
-| `rpcTimeoutMs` | no | Client wait for a matching reply. Default `30000`. |
+| `rpcTimeoutMs` | no | Client wait for a matching reply. Default `30000`. Ignored when `oneWay` is `true`. |
+| `oneWay` | no | Skip the reply. Default `false`. |
 | `reconnect` | no | After the broker drops the connection, the consumer connects again. Default `true`. `false` logs the reason once and returns from the consumer. |
 | `reconnectDelayMs` | no | Milliseconds to wait before the next connection attempt. Default `2000`. |

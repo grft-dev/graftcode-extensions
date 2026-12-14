@@ -57,6 +57,7 @@ namespace {
 		std::uint32_t rpcTimeoutMs{ 0 };
 		bool reconnect{ true };
 		std::uint32_t reconnectDelayMs{ 2000 };
+		bool oneWay{ false };
 	};
 
 	RabbitMqServerConfig g_serverConfig;
@@ -276,6 +277,14 @@ namespace {
 				throw std::runtime_error("RabbitMQ consumer: invalid reconnectDelayMs in configuration");
 			}
 			config.reconnectDelayMs = static_cast<std::uint32_t>(parsedDelay);
+		}
+
+		const auto oneWayIt = parsed.find("oneWay");
+		if (oneWayIt != parsed.end()) {
+			if (!oneWayIt->is_boolean()) {
+				throw std::runtime_error("RabbitMQ consumer: invalid oneWay in configuration");
+			}
+			config.oneWay = oneWayIt->get<bool>();
 		}
 
 		if (config.queue.empty()) {
@@ -568,7 +577,7 @@ void RabbitMqServer::start() {
 							&response)) {
 							throw std::runtime_error("RabbitMQ consumer: processMessage callback returned failure");
 						}
-						if (!publishResponseIfRequested(channel, message, response)) {
+						if (!config.oneWay && !publishResponseIfRequested(channel, message, response)) {
 							// Requeue when response path failed so request can be retried.
 							channel.reject(deliveryTag, AMQP::requeue);
 							return;
@@ -577,13 +586,15 @@ void RabbitMqServer::start() {
 						logDebug(
 							"RabbitMQ consumer: processed message (" + std::to_string(request.size()) +
 							"B), response size: " + std::to_string(response.size()) + "B");
-						if (message.hasReplyTo() && !message.replyTo().empty()) {
-							logDebug(
-								"RabbitMQ consumer: response published to reply_to queue: " + message.replyTo());
-						}
-						else {
-							logWarn(
-								"RabbitMQ consumer: request has no reply_to, response was not published");
+						if (!config.oneWay) {
+							if (message.hasReplyTo() && !message.replyTo().empty()) {
+								logDebug(
+									"RabbitMQ consumer: response published to reply_to queue: " + message.replyTo());
+							}
+							else {
+								logWarn(
+									"RabbitMQ consumer: request has no reply_to, response was not published");
+							}
 						}
 						channel.ack(deliveryTag);
 					}

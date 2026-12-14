@@ -6,7 +6,7 @@ Official open-source Graftcode Gateway plugins. Each plugin carries Graft calls 
 
 | Plugin | Channel | Modes | Local setup | Docs |
 |--------|---------|-------|-------------|------|
-| [rabbitmq](communication-plugins/rabbitmq/Readme.md) | RabbitMQ (AMQP 0-9-1) | request/reply | [communication-plugin-samples/rabbitmq](communication-plugin-samples/rabbitmq) | [Readme](communication-plugins/rabbitmq/Readme.md) |
+| [rabbitmq](communication-plugins/rabbitmq/Readme.md) | RabbitMQ (AMQP 0-9-1) | request/reply and one-way | [communication-plugin-samples/rabbitmq](communication-plugin-samples/rabbitmq) | [Readme](communication-plugins/rabbitmq/Readme.md) |
 | [servicebus](communication-plugins/servicebus/Readme.md) | Azure Service Bus (AMQP 1.0) | request/reply and one-way | [communication-plugin-samples/servicebus](communication-plugin-samples/servicebus) | [Readme](communication-plugins/servicebus/Readme.md) |
 | [kafka](communication-plugins/kafka/Readme.md) | Apache Kafka; Redpanda uses this plugin (Kafka API, host port 19092) | request/reply | [communication-plugin-samples/kafka](communication-plugin-samples/kafka) | [Readme](communication-plugins/kafka/Readme.md) |
 | [sqs](communication-plugins/sqs/Readme.md) | Amazon SQS | request/reply and one-way | [communication-plugin-samples/sqs](communication-plugin-samples/sqs) (LocalStack) | [Readme](communication-plugins/sqs/Readme.md) |
