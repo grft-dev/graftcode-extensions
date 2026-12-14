@@ -31,7 +31,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/beanstalk/build/BeanstalkPlugin/BeanstalkPlugin.dll` — config `"name": "BeanstalkPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/beanstalk/build/BeanstalkPlugin/libBeanstalkPlugin.so` or `.dylib` — config `"name": "libBeanstalkPlugin"`
+- Linux/macOS: `communication-plugins/beanstalk/build/BeanstalkPlugin/libBeanstalkPlugin.so` or `.dylib` — config `"name": "BeanstalkPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

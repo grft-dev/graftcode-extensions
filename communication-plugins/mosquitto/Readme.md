@@ -31,7 +31,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/mosquitto/build/MosquittoPlugin/MosquittoPlugin.dll` — config `"name": "MosquittoPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/mosquitto/build/MosquittoPlugin/libMosquittoPlugin.so` or `.dylib` — config `"name": "libMosquittoPlugin"`
+- Linux/macOS: `communication-plugins/mosquitto/build/MosquittoPlugin/libMosquittoPlugin.so` or `.dylib` — config `"name": "MosquittoPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

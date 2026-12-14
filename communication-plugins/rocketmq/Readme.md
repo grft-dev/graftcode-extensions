@@ -38,7 +38,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/rocketmq/build/RocketmqPlugin/Release/RocketmqPlugin.dll` — config `"name": "RocketmqPlugin"`. The client and the VC++ runtime are linked in (`/MT`).
-- Linux/macOS: `communication-plugins/rocketmq/build/RocketmqPlugin/libRocketmqPlugin.so` or `.dylib` — config `"name": "libRocketmqPlugin"`
+- Linux/macOS: `communication-plugins/rocketmq/build/RocketmqPlugin/libRocketmqPlugin.so` or `.dylib` — config `"name": "RocketmqPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 
@@ -113,7 +113,7 @@ Separate request and reply topics per caller (`graft-requests-netcore` / `graft-
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | yes | Plugin library name without extension. `RocketmqPlugin` on Windows, `libRocketmqPlugin` on Linux and macOS. |
+| `name` | yes | Plugin stem `RocketmqPlugin` on every operating system. The loader opens `RocketmqPlugin.dll`, `libRocketmqPlugin.so`, or `libRocketmqPlugin.dylib`. |
 | `endpoint` | no | Proxy gRPC address. Default `127.0.0.1:8081`. Not the NameServer. |
 | `requestTopic` / `queue` | no | Request topic. Default `graft-requests`. |
 | `replyTopic` / `replyQueue` | no | Reply topic, sent as `reply-to`. Default `graft-replies`. |

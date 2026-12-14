@@ -23,7 +23,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/wire/build/WirePlugin/Release/WirePlugin.dll` — config `"name": "WirePlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/wire/build/WirePlugin/libWirePlugin.so` or `.dylib` — config `"name": "libWirePlugin"`
+- Linux/macOS: `communication-plugins/wire/build/WirePlugin/libWirePlugin.so` or `.dylib` — config `"name": "WirePlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

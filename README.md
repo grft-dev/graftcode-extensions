@@ -43,20 +43,20 @@ Each release archive is flat and contains the plugin shared library. Third-party
 - **Linux and macOS.** The archive is the plugin `.so` or `.dylib` only. glibc, libstdc++, libc++, and libSystem stay on the host.
 - **Linux Kafka.** The archive also contains `libsasl2.so.2` and `libsasl2.so.2.0.25`. Cyrus SASL loads mechanism modules at runtime, so that library stays shared. Copy those files next to `libKafkaPlugin.so`.
 
-`name` in the config is the library file name without the extension: `SqsPlugin` for `SqsPlugin.dll`, `libSqsPlugin` for `libSqsPlugin.so`.
+`name` in the config is the plugin stem on every operating system: `SqsPlugin` for `SqsPlugin.dll`, `libSqsPlugin.so`, and `libSqsPlugin.dylib`. The loader adds the `lib` prefix and the extension. Do not put `lib` in `name`.
 
 ## Use a plugin
 
 1. Download the release archive for the platform, or build the plugin (see its Readme).
 2. Put `gg`, the hosted module, and the plugin library in one folder. For Linux Kafka, also put `libsasl2.so.2` and `libsasl2.so.2.0.25` from the same archive there.
 3. Start the Gateway with `--config` and one of the JSON files below. Verified local Docker layouts are available under [communication-plugin-samples](communication-plugin-samples/README.md).
-4. Call the Gateway from .NET with the Hypertube SDK (see [Client configuration](#client-configuration)), or open `http://localhost:81/GV` and install the generated package.
+4. Call the Gateway from .NET or Java with the Hypertube SDK (see [Client configuration](#client-configuration)), or open `http://localhost:81/GV` and install the generated package.
 
 How the Gateway loads a plugin is described in the "Plugin server config" section of the [Graftcode Gateway](https://github.com/grft-dev/graftcode-gateway) README.
 
 ## Gateway config
 
-The Gateway `--config` file is the plugin object. The calling runtime wraps that same object in `configurations` → package name → `plugin`. Linux and macOS use a `lib` prefix on `name` (`libRabbitmqPlugin`). Field lists are in each plugin Readme.
+The Gateway `--config` file is the plugin object. The calling runtime wraps that same object in `configurations` → package name → `plugin`. `name` is the stem on every operating system (`RabbitmqPlugin`). The Linux and macOS files are `libRabbitmqPlugin.so` and `libRabbitmqPlugin.dylib`. Field lists are in each plugin Readme.
 
 RabbitMQ (`communication-plugins/rabbitmq/Readme.md`):
 
@@ -98,7 +98,7 @@ Kafka (`communication-plugins/kafka/Readme.md`):
 }
 ```
 
-Redpanda uses the same `KafkaPlugin` (`communication-plugins/kafka/Readme.md`). On Linux and macOS `name` is `libKafkaPlugin`. Callers set a `groupId` other than `graft-gateway`.
+Redpanda uses the same `KafkaPlugin` (`communication-plugins/kafka/Readme.md`). `name` is `KafkaPlugin` on every operating system. Callers set a `groupId` other than `graft-gateway`.
 
 ```json
 {
@@ -315,6 +315,8 @@ var result = rtmCtx.GetType("netapp.Calculator").CreateInstance()
 ```
 
 `AddConfig` accepts a JSON string, a path to a JSON file, or the name of an environment variable holding either. The key under `configurations` must match the name passed to `InitializeRC`. Load one plugin config per process.
+
+A Java client loads the same plugin object through `com.hypertube.sdk.RuntimeBridge`. Put the directory that contains the plugin library on `PATH` (Windows) or `LD_LIBRARY_PATH` (Linux and macOS). `name` stays the stem. The [RabbitMQ client configuration](communication-plugins/rabbitmq/Readme.md#client-configuration) has a Java example.
 
 | Plugin | Client config | `name` |
 |---|---|---|

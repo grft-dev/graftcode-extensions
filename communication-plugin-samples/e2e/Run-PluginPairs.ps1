@@ -440,6 +440,7 @@ function ConvertTo-PluginJson {
 
 $callerLibraryReady = $false
 $previousPath = $null
+$previousLibraryPath = $null
 
 try {
     docker compose -f $composeFile up -d
@@ -470,7 +471,7 @@ try {
 
     $ggExe = Install-Gateway
     $library = Find-PluginLibrary
-    $pluginConfigName = if ($env:OS -eq 'Windows_NT') { [string] $spec.pluginStem } else { "lib$($spec.pluginStem)" }
+    $pluginConfigName = [string] $spec.pluginStem
     $timeoutMs = if ($spec.rpcTimeoutMs) { $spec.rpcTimeoutMs } else { 30000 }
 
     $callees = @(
@@ -534,7 +535,14 @@ try {
 
     Copy-Item $library (Join-Path $clientDir (Split-Path $library -Leaf)) -Force
     $previousPath = $env:PATH
+    $previousLibraryPath = $env:LD_LIBRARY_PATH
     $env:PATH = "$clientDir;$env:PATH"
+    if ([string]::IsNullOrEmpty($previousLibraryPath)) {
+        $env:LD_LIBRARY_PATH = $clientDir
+    }
+    else {
+        $env:LD_LIBRARY_PATH = "$clientDir`:$previousLibraryPath"
+    }
     $callerLibraryReady = $true
 
     foreach ($callee in $callees) {
@@ -643,6 +651,12 @@ try {
 finally {
     if ($callerLibraryReady) {
         $env:PATH = $previousPath
+        if ($null -eq $previousLibraryPath) {
+            Remove-Item Env:LD_LIBRARY_PATH -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:LD_LIBRARY_PATH = $previousLibraryPath
+        }
     }
     Stop-StartedGateways
 }
