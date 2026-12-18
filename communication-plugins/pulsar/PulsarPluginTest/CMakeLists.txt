@@ -14,6 +14,10 @@ FetchContent_Declare(
 )
 
 # Static /MT in the parent. ON would leave gtest on the DLL CRT and LNK2038.
+# gmock is unused. On macOS 26 its sources pick up a newer gtest from
+# /usr/local/include and fail to compile.
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(gtest_force_shared_crt OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
