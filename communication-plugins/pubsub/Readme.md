@@ -52,7 +52,7 @@ ctest --test-dir build -C Release --output-on-failure
 Output:
 
 - Windows: `communication-plugins/pubsub/build/PubSubPlugin/PubSubPlugin.dll` — config `"name": "PubSubPlugin"`
-- Linux/macOS: `communication-plugins/pubsub/build/PubSubPlugin/libPubSubPlugin.so` or `.dylib` — config `"name": "libPubSubPlugin"`
+- Linux/macOS: `communication-plugins/pubsub/build/PubSubPlugin/libPubSubPlugin.so` or `.dylib` — config `"name": "PubSubPlugin"`
 
 On Windows, copy `PubSubPlugin.dll` next to `gg.exe`. Nothing else from this plugin is required.
 

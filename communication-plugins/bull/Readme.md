@@ -33,7 +33,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/bull/build/BullPlugin/BullPlugin.dll` — config `"name": "BullPlugin"`. With the Visual Studio generator the DLL is under `Release/`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/bull/build/BullPlugin/libBullPlugin.so` or `.dylib` — config `"name": "libBullPlugin"`
+- Linux/macOS: `communication-plugins/bull/build/BullPlugin/libBullPlugin.so` or `.dylib` — config `"name": "BullPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

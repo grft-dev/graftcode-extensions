@@ -22,6 +22,7 @@ namespace Graftcode::Plugins::Rabbitmq
 		std::string password{ "" };
 		std::string vhost{ "" };
 		std::uint32_t rpcTimeoutMs{ 30000 };
+		bool oneWay{ false };
 	};
 
 	class RabbitMqClient

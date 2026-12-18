@@ -31,7 +31,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/malamute/build/MalamutePlugin/MalamutePlugin.dll` — config `"name": "MalamutePlugin"`. libzmq and the VC++ runtime are linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/malamute/build/MalamutePlugin/libMalamutePlugin.so` or `.dylib` — config `"name": "libMalamutePlugin"`
+- Linux/macOS: `communication-plugins/malamute/build/MalamutePlugin/libMalamutePlugin.so` or `.dylib` — config `"name": "MalamutePlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

@@ -38,7 +38,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/nats/build/NatsPlugin/NatsPlugin.dll` — config `"name": "NatsPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/nats/build/NatsPlugin/libNatsPlugin.so` or `.dylib` — config `"name": "libNatsPlugin"`
+- Linux/macOS: `communication-plugins/nats/build/NatsPlugin/libNatsPlugin.so` or `.dylib` — config `"name": "NatsPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

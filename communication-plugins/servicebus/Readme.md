@@ -47,7 +47,7 @@ As a result, you will receive:
 - `communication-plugins/servicebus/build/ServiceBusPlugin/ServiceBusPlugin.dll`
 - or `communication-plugins/servicebus/build/ServiceBusPlugin/libServiceBusPlugin.so` / `.dylib` on Linux/macOS
 
-If the generated library is `libServiceBusPlugin.*`, use plugin name: `libServiceBusPlugin`.
+Config `name` is `ServiceBusPlugin` on every operating system. The loader opens `libServiceBusPlugin.so` or `libServiceBusPlugin.dylib`.
 
 ## 5) Download GG
 
@@ -98,12 +98,6 @@ In your sample folder, create `pluginConfig.json`:
   "replyQueue": "myqueue.reply",
   "rpcTimeoutMs": 30000
 }
-```
-
-If you built `libServiceBusPlugin.*`, set:
-
-```json
-"name": "libServiceBusPlugin"
 ```
 
 Then run:

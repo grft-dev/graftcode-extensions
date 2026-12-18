@@ -8,11 +8,11 @@ The release archive contains only the plugin shared library (`RabbitmqPlugin.dll
 
 Request/reply uses AMQP properties:
 
-- The client sets `correlation-id` and `reply-to` (the configured reply queue).
+- The client declares a private exclusive, auto-delete reply queue and sets `correlation-id` and `reply-to` to that queue.
 - The gateway publishes the response to `reply-to` and echoes `correlation-id`.
-- A client that receives a different correlation id rejects the message and requeues it, so several clients can share one reply queue.
+- Each client has its own reply queue. Clients do not share one.
 
-Queues must already exist. There is no one-way mode. `user` is required. Set `port` to `5672` for the Docker image below; an omitted port is `0` and does not connect. An empty `vhost` means `/`. `rpcTimeoutMs` defaults to `30000` on the client.
+The request queue must already exist. The client creates the reply queue; do not create one. A request without `reply-to` is acknowledged and no response is published. Set `oneWay` to `true` on both sides to publish without waiting for a reply. `user` is required. Set `port` to `5672` for the Docker image below; an omitted port is `0` and does not connect. An empty `vhost` means `/`. `rpcTimeoutMs` defaults to `30000` on the client.
 
 ## Build
 
@@ -27,7 +27,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/rabbitmq/build/RabbitmqPlugin/RabbitmqPlugin.dll` — config `"name": "RabbitmqPlugin"`. AMQP-CPP and the VC++ runtime are linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/rabbitmq/build/RabbitmqPlugin/libRabbitmqPlugin.so` or `.dylib` — config `"name": "libRabbitmqPlugin"`
+- Linux/macOS: `communication-plugins/rabbitmq/build/RabbitmqPlugin/libRabbitmqPlugin.so` or `.dylib` — config `"name": "RabbitmqPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 
@@ -71,7 +71,24 @@ docker exec -it graftcode-rabbitmq rabbitmqadmin declare queue name=myqueue dura
 ./gg .\PhysicsCalculator.dll --config .\pluginConfig.json
 ```
 
-Open `http://localhost:81/GV` to install the generated package, or call the Gateway from .NET with the Hypertube SDK (see [Client configuration](#client-configuration)).
+Open `http://localhost:81/GV` to install the generated package, or call the Gateway from .NET or Java with the Hypertube SDK (see [Client configuration](#client-configuration)).
+
+## One-way calls
+
+Set `"oneWay": true` on both sides. The client omits `reply-to` and does not wait. The gateway processes the request and acks it without publishing a reply. A reply queue is not required.
+
+```json
+{
+  "name": "RabbitmqPlugin",
+  "host": "localhost",
+  "port": 5672,
+  "queue": "myqueue",
+  "user": "guest",
+  "password": "guest",
+  "vhost": "/",
+  "oneWay": true
+}
+```
 
 ## Client configuration
 
@@ -108,17 +125,34 @@ var result = rtmCtx.GetType("netapp.Calculator").CreateInstance()
     .InvokeInstanceMethod("Add", 1, 2).Execute().GetValue();
 ```
 
+A Java client uses the same plugin object. Put the directory that contains the plugin library on `PATH` on Windows and on `LD_LIBRARY_PATH` on Linux and macOS. `name` stays `RabbitmqPlugin`.
+
+```java
+import com.hypertube.sdk.RuntimeBridge;
+import com.hypertube.sdk.configuration.ConfigPriority;
+
+RuntimeBridge.addConfig(ConfigPriority.User, configJsonOrPathToFile);
+var rtmCtx = RuntimeBridge.initializeRC("graft.nuget.netapp");
+var result = rtmCtx.getType("netapp.Calculator").createInstance()
+    .invokeInstanceMethod("Add", 1, 2).execute().getValue();
+```
+
+On Windows, `PATH` must include the folder that holds `RabbitmqPlugin.dll`. On Linux and macOS, `LD_LIBRARY_PATH` must include the folder that holds `libRabbitmqPlugin.so` or `libRabbitmqPlugin.dylib`.
+
 `AddConfig` accepts a JSON string, a path to a JSON file, or the name of an environment variable holding either. The key under `configurations` must match the name passed to `InitializeRC`. Load one plugin config per process.
 
 ## Configuration reference
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | yes | Plugin library name without extension. |
+| `name` | yes | Plugin stem, `RabbitmqPlugin`, on every operating system. The loader opens `RabbitmqPlugin.dll`, `libRabbitmqPlugin.so`, or `libRabbitmqPlugin.dylib`. |
 | `host` | yes | Broker hostname. |
 | `port` | yes | AMQP port. `5672` for the Docker image. |
 | `queue` | yes | Request queue. |
 | `user` | yes | AMQP username. |
 | `password` | no | AMQP password. |
 | `vhost` | no | Virtual host. Empty means `/`. |
-| `rpcTimeoutMs` | no | Client wait for a matching reply. Default `30000`. |
+| `rpcTimeoutMs` | no | Client wait for a matching reply. Default `30000`. Ignored when `oneWay` is `true`. |
+| `oneWay` | no | Skip the reply. Default `false`. |
+| `reconnect` | no | After the broker drops the connection, the consumer connects again. Default `true`. `false` logs the reason once and returns from the consumer. |
+| `reconnectDelayMs` | no | Milliseconds to wait before the next connection attempt. Default `2000`. |

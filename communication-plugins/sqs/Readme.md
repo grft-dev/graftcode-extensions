@@ -38,7 +38,7 @@ ctest --test-dir build -C Release --output-on-failure
 Output:
 
 - Windows: `communication-plugins/sqs/build/SqsPlugin/SqsPlugin.dll` — config `"name": "SqsPlugin"`
-- Linux/macOS: `communication-plugins/sqs/build/SqsPlugin/libSqsPlugin.so` or `.dylib` — config `"name": "libSqsPlugin"`
+- Linux/macOS: `communication-plugins/sqs/build/SqsPlugin/libSqsPlugin.so` or `.dylib` — config `"name": "SqsPlugin"`
 
 On Windows, copy `SqsPlugin.dll` next to `gg.exe`. Nothing else from this plugin is required.
 

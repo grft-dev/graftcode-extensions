@@ -30,7 +30,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/nsq/build/NsqPlugin/NsqPlugin.dll` — config `"name": "NsqPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/nsq/build/NsqPlugin/libNsqPlugin.so` or `.dylib` — config `"name": "libNsqPlugin"`
+- Linux/macOS: `communication-plugins/nsq/build/NsqPlugin/libNsqPlugin.so` or `.dylib` — config `"name": "NsqPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

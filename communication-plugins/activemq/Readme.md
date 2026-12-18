@@ -31,7 +31,7 @@ Smoke tests do not need a broker. A live echo (`ActivemqLive.EchoOneSendCommand`
 Output:
 
 - Windows: `communication-plugins/activemq/build/ActivemqPlugin/ActivemqPlugin.dll` — config `"name": "ActivemqPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/activemq/build/ActivemqPlugin/libActivemqPlugin.so` or `.dylib` — config `"name": "libActivemqPlugin"`
+- Linux/macOS: `communication-plugins/activemq/build/ActivemqPlugin/libActivemqPlugin.so` or `.dylib` — config `"name": "ActivemqPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 
