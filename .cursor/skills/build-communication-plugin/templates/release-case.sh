@@ -1,6 +1,6 @@
 # Paste one arm into the case "${{ matrix.plugin }}" in
 # .github/workflows/communication-plugins-release.yml, before the *) fallback.
-# Also append <id> to matrix.plugin.
+# Also add <id> to the detect job filters and full plugin JSON list.
 # Do not add VCPKG_OVERLAY_TRIPLETS.
 
 # In-process plugin. CONFIGURE_ARGS stays empty.

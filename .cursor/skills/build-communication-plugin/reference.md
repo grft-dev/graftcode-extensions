@@ -120,7 +120,7 @@ Leave payment plugins and observability out of this work. They are not transport
 
 ## Release workflow
 
-Edit `.github/workflows/communication-plugins-release.yml` in two places: append `<id>` to the `all_plugins` list in the `detect` job, and paste one arm from `templates/release-case.sh` before the `*)` fallback. Use the in-process arm or the vcpkg arm, not both. The workflow already packages `ARTIFACT_PATH`. Do not add a second packaging step.
+Edit `.github/workflows/communication-plugins-release.yml` in three places: add a `<id>: ['communication-plugins/<id>/**']` filter and append `<id>` to the full plugin JSON list in the `detect` job, and paste one arm from `templates/release-case.sh` before the `*)` fallback. Use the in-process arm or the vcpkg arm, not both. The workflow already packages `ARTIFACT_PATH`. Do not add a second packaging step.
 
 ## Done
 
