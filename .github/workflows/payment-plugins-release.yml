@@ -210,7 +210,11 @@ jobs:
   approve_release:
     name: Await manual approval
     needs: [build, build_el8_compat]
-    if: github.event_name != 'pull_request'
+    if: >-
+      success() && (
+        startsWith(github.ref, 'refs/tags/payment-v') ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     environment:
       name: release
@@ -220,6 +224,11 @@ jobs:
   release:
     name: Publish payment plugin release
     needs: approve_release
+    if: >-
+      success() && (
+        startsWith(github.ref, 'refs/tags/payment-v') ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,9 +248,8 @@ jobs:
             echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
             echo "RELEASE_NAME=${{ github.ref_name }}" >> "$GITHUB_ENV"
           else
-            SHORT_SHA="${GITHUB_SHA::7}"
-            echo "RELEASE_TAG=payment-build-${SHORT_SHA}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=Payment build ${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "Release metadata can only be resolved for tags or workflow_dispatch." >&2
+            exit 1
           fi
 
       - name: Download release artifacts

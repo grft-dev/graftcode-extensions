@@ -410,7 +410,11 @@ jobs:
   approve_release:
     name: Await manual approval
     needs: build
-    if: github.event_name != 'pull_request'
+    if: >-
+      success() && (
+        startsWith(github.ref, 'refs/tags/communication-v') ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     environment:
       name: release
@@ -420,6 +424,11 @@ jobs:
   release:
     name: Publish combined release
     needs: approve_release
+    if: >-
+      success() && (
+        startsWith(github.ref, 'refs/tags/communication-v') ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -438,13 +447,9 @@ jobs:
           elif [ "${{ github.ref_type }}" = "tag" ]; then
             echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
             echo "RELEASE_NAME=${{ github.ref_name }}" >> "$GITHUB_ENV"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "RELEASE_TAG=communication-pr-${{ github.event.pull_request.number }}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=Communication PR ${{ github.event.pull_request.number }} build" >> "$GITHUB_ENV"
           else
-            SHORT_SHA="${GITHUB_SHA::7}"
-            echo "RELEASE_TAG=communication-build-${SHORT_SHA}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=Communication build ${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "Release metadata can only be resolved for tags or workflow_dispatch." >&2
+            exit 1
           fi
 
       - name: Download release artifacts
