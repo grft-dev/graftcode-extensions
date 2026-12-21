@@ -35,7 +35,7 @@ Git is required. FetchContent clones Aeron tag `1.46.7`.
 Output:
 
 - Windows: `communication-plugins/aeron/build/AeronPlugin/Release/AeronPlugin.dll` — config `"name": "AeronPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/aeron/build/AeronPlugin/libAeronPlugin.so` or `.dylib` — config `"name": "libAeronPlugin"`.
+- Linux/macOS: `communication-plugins/aeron/build/AeronPlugin/libAeronPlugin.so` or `.dylib` — config `"name": "AeronPlugin"`.
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

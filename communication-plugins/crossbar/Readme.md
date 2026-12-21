@@ -30,7 +30,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/crossbar/build/CrossbarPlugin/CrossbarPlugin.dll` — config `"name": "CrossbarPlugin"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/crossbar/build/CrossbarPlugin/libCrossbarPlugin.so` or `.dylib` — config `"name": "libCrossbarPlugin"`
+- Linux/macOS: `communication-plugins/crossbar/build/CrossbarPlugin/libCrossbarPlugin.so` or `.dylib` — config `"name": "CrossbarPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

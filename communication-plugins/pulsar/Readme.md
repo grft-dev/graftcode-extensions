@@ -36,7 +36,7 @@ Windows needs a bootstrapped vcpkg. `communication-plugins/pulsar/vcpkg.json` li
 Output:
 
 - Windows: `communication-plugins/pulsar/build/PulsarPlugin/Release/PulsarPlugin.dll` — config `"name": "PulsarPlugin"`
-- Linux/macOS: `communication-plugins/pulsar/build/PulsarPlugin/libPulsarPlugin.so` or `.dylib` — config `"name": "libPulsarPlugin"`
+- Linux/macOS: `communication-plugins/pulsar/build/PulsarPlugin/libPulsarPlugin.so` or `.dylib` — config `"name": "PulsarPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

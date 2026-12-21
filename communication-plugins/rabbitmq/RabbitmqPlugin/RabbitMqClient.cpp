@@ -147,7 +147,24 @@ namespace
 		std::atomic_bool connectionReady{ false };
 		std::atomic_bool connectionClosed{ false };
 		std::atomic_bool connectionError{ false };
+		std::mutex errorMutex;
+		std::string errorReason;
 	};
+
+	void NoteConnectionError(RuntimeState& state, const std::string& reason)
+	{
+		state.connectionError.store(true, std::memory_order_release);
+		std::lock_guard<std::mutex> lock(state.errorMutex);
+		if (state.errorReason.empty()) {
+			state.errorReason = reason;
+		}
+	}
+
+	std::string ConnectionError(RuntimeState& state)
+	{
+		std::lock_guard<std::mutex> lock(state.errorMutex);
+		return state.errorReason.empty() ? std::string("RabbitMQ: connection lost") : state.errorReason;
+	}
 
 	class SocketConnectionHandler final : public AMQP::ConnectionHandler
 	{
@@ -173,7 +190,7 @@ namespace
 				const ssize_t sent = ::send(socket_, buffer + sentTotal, size - sentTotal, 0);
 #endif
 				if (sent <= 0) {
-					state_.connectionError.store(true, std::memory_order_release);
+					NoteConnectionError(state_, "RabbitMQ: socket send failed");
 					return;
 				}
 				sentTotal += static_cast<size_t>(sent);
@@ -189,8 +206,9 @@ namespace
 		void onError(AMQP::Connection* connection, const char* message) override
 		{
 			(void)connection;
-			(void)message;
-			state_.connectionError.store(true, std::memory_order_release);
+			NoteConnectionError(
+				state_,
+				std::string("RabbitMQ: ") + (message != nullptr ? message : "connection lost"));
 		}
 
 		void onClosed(AMQP::Connection* connection) override
@@ -338,6 +356,14 @@ namespace
 				config.rpcTimeoutMs = static_cast<std::uint32_t>(parsedTimeout);
 			}
 		}
+
+		const auto oneWayIt = rabbitNode.find("oneWay");
+		if (oneWayIt != rabbitNode.end()) {
+			if (!oneWayIt->is_boolean()) {
+				throw std::runtime_error("RabbitMQ: invalid oneWay in configuration");
+			}
+			config.oneWay = oneWayIt->get<bool>();
+		}
 	}
 }
 
@@ -395,14 +421,15 @@ bool RabbitMqClient::SendRpc(
 	}
 }
 
-// One AMQP connection and channel with a private, exclusive reply queue. AMQP-CPP is not
-// thread safe, so every call into the connection or channel happens under amqpMutex_; the
-// I/O thread waits for socket data without holding it and dispatches replies by correlation id.
+// One AMQP connection and channel. Request/reply adds a private, exclusive reply queue.
+// One-way publishes without reply-to and does not consume. AMQP-CPP is not thread safe,
+// so every call into the connection or channel happens under amqpMutex_; the I/O thread
+// waits for socket data without holding it and dispatches replies by correlation id.
 class RabbitMqRpcClient::Link
 {
 public:
 	Link(const RabbitMqClientConfig& config, Concurrency::PendingReplies& pending)
-		: pending_(pending), queue_(config.queue)
+		: pending_(pending), queue_(config.queue), oneWay_(config.oneWay)
 	{
 #ifdef _WIN32
 		WSAData wsaData{};
@@ -426,23 +453,27 @@ public:
 		channel_->onError([this](const char* message) {
 			Disconnect(std::string("RabbitMQ channel error: ") + (message != nullptr ? message : ""));
 			});
-		channel_->declareQueue(AMQP::exclusive | AMQP::autodelete)
-			.onSuccess([this](const std::string& name, uint32_t, uint32_t) {
-				StartConsumer(name);
-				});
+		if (!oneWay_) {
+			channel_->declareQueue(AMQP::exclusive | AMQP::autodelete)
+				.onSuccess([this](const std::string& name, uint32_t, uint32_t) {
+					StartConsumer(name);
+					});
+		}
 
 		io_ = std::thread(&Link::Run, this);
 
 		const auto deadline = std::chrono::steady_clock::now() + ConnectionReadyTimeout;
-		while (!consumerReady_.load(std::memory_order_acquire) &&
+		while (!Ready() &&
 			!broken_.load(std::memory_order_acquire) &&
 			std::chrono::steady_clock::now() < deadline) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		}
-		if (!consumerReady_.load(std::memory_order_acquire)) {
+		if (!Ready()) {
 			const std::string error = broken_.load(std::memory_order_acquire)
 				? BrokenError()
-				: std::string("RabbitMQ: timed out waiting for the reply consumer");
+				: (oneWay_
+					? std::string("RabbitMQ: timed out waiting for the AMQP connection")
+					: std::string("RabbitMQ: timed out waiting for the reply consumer"));
 			Shutdown();
 			throw std::runtime_error(error);
 		}
@@ -470,7 +501,9 @@ public:
 		const char* body = payloadSize == 0 ? "" : reinterpret_cast<const char*>(payload);
 		AMQP::Envelope envelope(body, payloadSize);
 		envelope.setContentType("application/octet-stream");
-		envelope.setReplyTo(replyQueue_);
+		if (!oneWay_) {
+			envelope.setReplyTo(replyQueue_);
+		}
 		envelope.setCorrelationID(correlationId);
 		if (!channel_->publish("", queue_, envelope)) {
 			throw std::runtime_error("RabbitMQ: failed to publish request to queue " + queue_);
@@ -478,6 +511,14 @@ public:
 	}
 
 private:
+	bool Ready() const
+	{
+		if (oneWay_) {
+			return runtimeState_.connectionReady.load(std::memory_order_acquire);
+		}
+		return consumerReady_.load(std::memory_order_acquire);
+	}
+
 	void StartConsumer(const std::string& replyQueue)
 	{
 		replyQueue_ = replyQueue;
@@ -506,7 +547,7 @@ private:
 		while (!stopping_.load(std::memory_order_acquire) && !broken_.load(std::memory_order_acquire)) {
 			if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
 				runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
-				Disconnect("RabbitMQ: connection lost");
+				Disconnect(ConnectionError(runtimeState_));
 				return;
 			}
 
@@ -541,15 +582,35 @@ private:
 				receiveBuffer.begin(),
 				receiveBuffer.begin() + static_cast<std::ptrdiff_t>(bytesRead));
 
-			std::lock_guard<std::mutex> lock(amqpMutex_);
-			while (!pendingBytes.empty()) {
-				const std::uint64_t parsed = connection_->parse(pendingBytes.data(), pendingBytes.size());
-				if (parsed == 0 || parsed > pendingBytes.size()) {
-					break;
+			try {
+				std::lock_guard<std::mutex> lock(amqpMutex_);
+				while (!pendingBytes.empty()) {
+					const std::uint64_t parsed = connection_->parse(pendingBytes.data(), pendingBytes.size());
+					if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
+						runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
+						break;
+					}
+					if (parsed == 0 || parsed > pendingBytes.size()) {
+						break;
+					}
+					pendingBytes.erase(
+						pendingBytes.begin(),
+						pendingBytes.begin() + static_cast<std::ptrdiff_t>(parsed));
 				}
-				pendingBytes.erase(
-					pendingBytes.begin(),
-					pendingBytes.begin() + static_cast<std::ptrdiff_t>(parsed));
+			}
+			catch (const std::exception& ex) {
+				Disconnect(std::string("RabbitMQ: ") + ex.what());
+				return;
+			}
+			catch (...) {
+				Disconnect("RabbitMQ: connection lost");
+				return;
+			}
+
+			if (runtimeState_.connectionError.load(std::memory_order_acquire) ||
+				runtimeState_.connectionClosed.load(std::memory_order_acquire)) {
+				Disconnect(ConnectionError(runtimeState_));
+				return;
 			}
 		}
 	}
@@ -599,6 +660,7 @@ private:
 	Concurrency::PendingReplies& pending_;
 	std::string queue_;
 	std::string replyQueue_;
+	bool oneWay_{ false };
 	SocketHandle socket_{ InvalidSocket };
 	RuntimeState runtimeState_{};
 	std::unique_ptr<SocketConnectionHandler> handler_;
@@ -649,6 +711,11 @@ std::vector<byte> RabbitMqRpcClient::Call(const byte* payload, std::size_t paylo
 
 	const std::shared_ptr<Link> link = CurrentLink();
 	const std::string correlationId = BuildCorrelationId();
+	if (config_.oneWay) {
+		link->Publish(correlationId, payload, payloadSize);
+		return {};
+	}
+
 	auto ticket = pending_.Register(correlationId);
 	link->Publish(correlationId, payload, payloadSize);
 

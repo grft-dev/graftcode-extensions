@@ -28,7 +28,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/zeromq/build/ZeromqPlugin/ZeromqPlugin.dll` — config `"name": "ZeromqPlugin"`. libzmq and the VC++ runtime are linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/zeromq/build/ZeromqPlugin/libZeromqPlugin.so` or `.dylib` — config `"name": "libZeromqPlugin"`
+- Linux/macOS: `communication-plugins/zeromq/build/ZeromqPlugin/libZeromqPlugin.so` or `.dylib` — config `"name": "ZeromqPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

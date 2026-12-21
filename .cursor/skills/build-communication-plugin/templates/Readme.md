@@ -30,7 +30,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/<id>/build/<Stem>/<Stem>.dll` — config `"name": "<Stem>"`. The VC++ runtime is linked in (`/MT`); the VC++ Redistributable is not required.
-- Linux/macOS: `communication-plugins/<id>/build/<Stem>/lib<Stem>.so` or `.dylib` — config `"name": "lib<Stem>"`
+- Linux/macOS: `communication-plugins/<id>/build/<Stem>/lib<Stem>.so` or `.dylib` — config `"name": "<Stem>"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 

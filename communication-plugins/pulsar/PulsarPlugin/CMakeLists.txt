@@ -45,6 +45,12 @@ FetchContent_GetProperties(asio)
 if(NOT asio_POPULATED)
     FetchContent_Populate(asio)
 endif()
+# asio-1-31-0 stays pinned: pulsar 3.6.0 still uses io_service. The patch
+# rewrites rfc2818_verification.ipp so OpenSSL 3.5+ opaque ASN1_STRING compiles.
+execute_process(
+    COMMAND ${CMAKE_COMMAND} -DASIO_SRC=${asio_SOURCE_DIR} -P "${CMAKE_SOURCE_DIR}/cmake/patch-asio.cmake"
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # Protobuf 22+ returns std::string_view. MSVC's std::string constructor from
 # string_view is explicit, so pulsar 3.6.0 copy-initialization does not compile.
 execute_process(

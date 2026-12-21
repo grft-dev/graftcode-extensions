@@ -30,7 +30,7 @@ cmake --build build --config Release
 Output:
 
 - Windows: `communication-plugins/kafka/build/KafkaPlugin/KafkaPlugin.dll` — config `"name": "KafkaPlugin"`
-- Linux/macOS: `communication-plugins/kafka/build/KafkaPlugin/libKafkaPlugin.so` or `.dylib` — config `"name": "libKafkaPlugin"`
+- Linux/macOS: `communication-plugins/kafka/build/KafkaPlugin/libKafkaPlugin.so` or `.dylib` — config `"name": "KafkaPlugin"`
 
 Download `gg` from https://github.com/grft-dev/graftcode-gateway/releases/.
 
@@ -54,7 +54,7 @@ docker compose -f docker-compose.redpanda.yml up -d
 
 `redpanda-init` creates `graft.requests`, `graft.replies`, and the e2e topics `graft.requests.netcore`, `graft.replies.netcore`, `graft.requests.python`, and `graft.replies.python`.
 
-.NET callee against Redpanda. On Linux and macOS `name` is `libKafkaPlugin`. Callers use a `groupId` other than `graft-gateway`. Python callee topics use the `.python` suffix.
+.NET callee against Redpanda. `name` is `KafkaPlugin` on every operating system. Callers use a `groupId` other than `graft-gateway`. Python callee topics use the `.python` suffix.
 
 ```json
 {
