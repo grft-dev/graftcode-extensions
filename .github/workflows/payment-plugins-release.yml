@@ -9,12 +9,14 @@ on:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
       - ".github/workflows/payment-plugins-release.yml"
+      - ".github/scripts/detect-changed-plugins.sh"
   pull_request:
     branches: [ "main" ]
     paths:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
       - ".github/workflows/payment-plugins-release.yml"
+      - ".github/scripts/detect-changed-plugins.sh"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -28,13 +30,27 @@ on:
         default: ""
 
 jobs:
+  detect:
+    name: Detect changed plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.plugins.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plugins
+        run: bash .github/scripts/detect-changed-plugins.sh payment-plugins payment-plugins/scripts communication-plugins/cmake .github/workflows/payment-plugins-release.yml .github/scripts/detect-changed-plugins.sh
+
   build:
     name: Build ${{ matrix.plugin }} (${{ matrix.platform }})
+    needs: detect
+    if: needs.detect.outputs.plugins != '[]'
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
         platform:
           - windows-latest
           - windows-11-arm
@@ -187,11 +203,13 @@ jobs:
   # Its <plugin>-rhel-8-x64.tar.gz is published to the release like the other platform packages.
   build_el8_compat:
     name: Build ${{ matrix.plugin }} (rhel-8-x64)
+    needs: detect
+    if: needs.detect.outputs.plugins != '[]'
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
 
     steps:
       - uses: actions/checkout@v5

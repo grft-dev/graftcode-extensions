@@ -120,7 +120,7 @@ Leave payment plugins and observability out of this work. They are not transport
 
 ## Release workflow
 
-Edit `.github/workflows/communication-plugins-release.yml` in three places: add a `<id>: ['communication-plugins/<id>/**']` filter and append `<id>` to the full plugin JSON list in the `detect` job, and paste one arm from `templates/release-case.sh` before the `*)` fallback. Use the in-process arm or the vcpkg arm, not both. The workflow already packages `ARTIFACT_PATH`. Do not add a second packaging step.
+A standard in-process plugin under `communication-plugins/<id>/` with a root `CMakeLists.txt` is auto-discovered by `.github/scripts/detect-changed-plugins.sh` and built by the default workflow arm. No workflow edit is needed when the artifact stem is `<Capitalized>Plugin`. If the stem differs, add a one-line override next to `servicebus` and `pubsub`. A vcpkg or otherwise custom plugin still needs an arm from `templates/release-case.sh`. The workflow already packages `ARTIFACT_PATH`. Do not add a second packaging step.
 
 ## Done
 
