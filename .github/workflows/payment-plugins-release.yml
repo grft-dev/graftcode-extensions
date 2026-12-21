@@ -28,13 +28,132 @@ on:
         default: ""
 
 jobs:
+  detect:
+    name: Detect changed plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.plugins.outputs.plugins }}
+      has_plugins: ${{ steps.plugins.outputs.has_plugins }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select plugins to build
+        id: plugins
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          all_plugins=(zevio)
+
+          to_json_array() {
+            local first=1
+            local item
+            printf '['
+            for item in "$@"; do
+              if [[ "${first}" -eq 1 ]]; then
+                first=0
+              else
+                printf ','
+              fi
+              printf '"%s"' "${item}"
+            done
+            printf ']'
+          }
+
+          emit() {
+            echo "plugins=$1" >> "${GITHUB_OUTPUT}"
+            echo "has_plugins=$2" >> "${GITHUB_OUTPUT}"
+            echo "Selected plugins: $1"
+          }
+
+          emit_all() {
+            echo "Building every payment plugin."
+            emit "$(to_json_array "${all_plugins[@]}")" true
+          }
+
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" || "${REF}" == refs/tags/payment-v* ]]; then
+            echo "Release tag or manual dispatch: building every plugin."
+            emit_all
+            exit 0
+          fi
+
+          changed_file="$(mktemp)"
+          diff_ok=0
+          if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              git diff --name-only --no-renames "${BASE_SHA}...HEAD" > "${changed_file}"
+              diff_ok=1
+            fi
+          elif [[ "${EVENT_NAME}" == "push" ]]; then
+            if [[ -n "${BEFORE_SHA}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              git diff --name-only --no-renames "${BEFORE_SHA}" "${GITHUB_SHA}" > "${changed_file}"
+              diff_ok=1
+            fi
+          fi
+
+          if [[ "${diff_ok}" -ne 1 ]]; then
+            echo "Could not determine the changed-file range; building every plugin."
+            emit_all
+            exit 0
+          fi
+
+          echo "Changed files:"
+          cat "${changed_file}"
+
+          shared=0
+          declare -A selected=()
+          while IFS= read -r path || [[ -n "${path}" ]]; do
+            [[ -z "${path}" ]] && continue
+            if [[ "${path}" == ".github/workflows/payment-plugins-release.yml" || "${path}" == payment-plugins/scripts/* || "${path}" == communication-plugins/cmake/* ]]; then
+              shared=1
+            fi
+            if [[ "${path}" =~ ^payment-plugins/([^/]+)/ ]]; then
+              plugin="${BASH_REMATCH[1]}"
+              for known in "${all_plugins[@]}"; do
+                if [[ "${plugin}" == "${known}" ]]; then
+                  selected["${plugin}"]=1
+                fi
+              done
+            fi
+          done < "${changed_file}"
+
+          if [[ "${shared}" -eq 1 ]]; then
+            echo "Shared CMake, scripts, or workflow files changed; building every plugin."
+            emit_all
+            exit 0
+          fi
+
+          chosen=()
+          for plugin in "${all_plugins[@]}"; do
+            if [[ -n "${selected[${plugin}]:-}" ]]; then
+              chosen+=("${plugin}")
+            fi
+          done
+
+          if [[ "${#chosen[@]}" -eq 0 ]]; then
+            echo "No plugin directories changed; skipping the build matrix."
+            emit "[]" false
+            exit 0
+          fi
+
+          emit "$(to_json_array "${chosen[@]}")" true
+
   build:
     name: Build ${{ matrix.plugin }} (${{ matrix.platform }})
+    needs: detect
+    if: needs.detect.outputs.has_plugins == 'true'
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
         platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-15]
 
     steps:
@@ -181,11 +300,13 @@ jobs:
   # Its <plugin>-rhel-8-x64.tar.gz is published to the release like the other platform packages.
   build_el8_compat:
     name: Build ${{ matrix.plugin }} (rhel-8-x64)
+    needs: detect
+    if: needs.detect.outputs.has_plugins == 'true'
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
 
     steps:
       - uses: actions/checkout@v5
