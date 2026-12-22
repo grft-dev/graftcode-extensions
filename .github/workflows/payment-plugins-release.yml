@@ -9,12 +9,14 @@ on:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
       - ".github/workflows/payment-plugins-release.yml"
+      - ".github/scripts/detect-changed-plugins.sh"
   pull_request:
     branches: [ "main" ]
     paths:
       - "payment-plugins/**"
       - "communication-plugins/cmake/**"
       - ".github/workflows/payment-plugins-release.yml"
+      - ".github/scripts/detect-changed-plugins.sh"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -28,14 +30,34 @@ on:
         default: ""
 
 jobs:
+  detect:
+    name: Detect changed plugins
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.plugins.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plugins
+        run: bash .github/scripts/detect-changed-plugins.sh payment-plugins payment-plugins/scripts communication-plugins/cmake .github/workflows/payment-plugins-release.yml .github/scripts/detect-changed-plugins.sh
+
   build:
     name: Build ${{ matrix.plugin }} (${{ matrix.platform }})
+    needs: detect
+    if: needs.detect.outputs.plugins != '[]'
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
-        platform: [windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm, macos-26-intel, macos-15]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
+        platform:
+          - windows-latest
+          - windows-11-arm
+          - ubuntu-22.04
+          - ubuntu-22.04-arm
+          # - macos-26-intel
+          - macos-15
 
     steps:
       - uses: actions/checkout@v5
@@ -181,11 +203,13 @@ jobs:
   # Its <plugin>-rhel-8-x64.tar.gz is published to the release like the other platform packages.
   build_el8_compat:
     name: Build ${{ matrix.plugin }} (rhel-8-x64)
+    needs: detect
+    if: needs.detect.outputs.plugins != '[]'
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        plugin: [zevio]
+        plugin: ${{ fromJson(needs.detect.outputs.plugins) }}
 
     steps:
       - uses: actions/checkout@v5
@@ -210,7 +234,11 @@ jobs:
   approve_release:
     name: Await manual approval
     needs: [build, build_el8_compat]
-    if: github.event_name != 'pull_request'
+    if: >-
+      success() && (
+        startsWith(github.ref, 'refs/tags/payment-v') ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     environment:
       name: release
@@ -239,9 +267,8 @@ jobs:
             echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
             echo "RELEASE_NAME=${{ github.ref_name }}" >> "$GITHUB_ENV"
           else
-            SHORT_SHA="${GITHUB_SHA::7}"
-            echo "RELEASE_TAG=payment-build-${SHORT_SHA}" >> "$GITHUB_ENV"
-            echo "RELEASE_NAME=Payment build ${SHORT_SHA}" >> "$GITHUB_ENV"
+            echo "Release metadata can only be resolved for tags or workflow_dispatch." >&2
+            exit 1
           fi
 
       - name: Download release artifacts
