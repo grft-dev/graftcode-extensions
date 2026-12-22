@@ -52,8 +52,9 @@ if [[ -n "${GITHUB_EVENT_PATH:-}" && -f "${GITHUB_EVENT_PATH}" ]]; then
     if [[ -n "${base}" ]]; then
       git cat-file -e "${base}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "${base}" || true
       if git cat-file -e "${base}^{commit}" 2>/dev/null; then
-        changed="$(git diff --name-only --no-renames "${base}...HEAD")"
-        diff_ok=1
+        if changed="$(git diff --name-only --no-renames "${base}...HEAD")"; then
+          diff_ok=1
+        fi
       fi
     fi
   elif [[ "${GITHUB_EVENT_NAME:-}" == "push" ]]; then
@@ -61,8 +62,9 @@ if [[ -n "${GITHUB_EVENT_PATH:-}" && -f "${GITHUB_EVENT_PATH}" ]]; then
     if [[ -n "${before}" && "${before}" != "0000000000000000000000000000000000000000" ]]; then
       git cat-file -e "${before}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "${before}" || true
       if git cat-file -e "${before}^{commit}" 2>/dev/null; then
-        changed="$(git diff --name-only --no-renames "${before}" "${GITHUB_SHA}")"
-        diff_ok=1
+        if changed="$(git diff --name-only --no-renames "${before}" "${GITHUB_SHA}")"; then
+          diff_ok=1
+        fi
       fi
     fi
   fi
