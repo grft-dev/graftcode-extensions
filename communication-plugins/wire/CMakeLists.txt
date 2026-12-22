@@ -1,3 +1,4 @@
+# Temporary CI filter test: only the wire plugin should build.
 set(CMAKE_MIN 3.22)
 cmake_minimum_required (VERSION ${CMAKE_MIN})
 set(CMAKE_POLICY_VERSION_MINIMUM ${CMAKE_MIN})
